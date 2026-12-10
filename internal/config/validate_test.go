@@ -1228,3 +1228,25 @@ func TestValidate_Policy(t *testing.T) {
 		assertErrorContains(t, Validate(cfg), ".lower_priority.communities[1]")
 	})
 }
+
+func TestValidate_JQExpressionsAreCompiled(t *testing.T) {
+	t.Run("http response_jq", func(t *testing.T) {
+		cfg := validConfig()
+		cfg.VIPs[0].Check.HTTP.ResponseJQ = ".status == \"ok\""
+		assert.Empty(t, Validate(cfg))
+		cfg.VIPs[0].Check.HTTP.ResponseJQ = ".status ==" // does not parse
+		assertErrorContains(t, Validate(cfg), ".http.response_jq: invalid jq expression")
+		cfg.VIPs[0].Check.HTTP.ResponseJQ = "nosuchfunction(.status)" // parses, does not compile
+		assertErrorContains(t, Validate(cfg), ".http.response_jq: invalid jq expression: function not defined: nosuchfunction/1")
+		cfg.VIPs[0].Check.HTTP.ResponseJQ = ".a == $undefined"
+		assertErrorContains(t, Validate(cfg), ".http.response_jq: invalid jq expression: variable not defined: $undefined")
+	})
+	t.Run("sql result_jq", func(t *testing.T) {
+		cfg := validConfig()
+		cfg.VIPs[0].Check.Type = CheckTypeSQL
+		cfg.VIPs[0].Check.HTTP = nil
+		cfg.VIPs[0].Check.SQL = &SQLCheckConfig{Driver: SQLDriverMySQL, Host: "203.0.113.1", Port: 3306, User: "u",
+			Queries: []SQLQueryConfig{{SQL: "SELECT 1 AS x", ResultJQ: "nosuchfunction(.[0].x)"}}}
+		assertErrorContains(t, Validate(cfg), ".result_jq: invalid jq expression: function not defined: nosuchfunction/1")
+	})
+}

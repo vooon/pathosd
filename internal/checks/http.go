@@ -38,7 +38,7 @@ type HTTPChecker struct {
 	cfg     config.HTTPCheckConfig
 	client  *http.Client
 	reBody  *regexp.Regexp // compiled ResponseRegex, nil if not set
-	jqQuery *gojq.Query    // compiled ResponseJQ, nil if not set
+	jqQuery *gojq.Code     // compiled ResponseJQ, nil if not set
 	sniHost string         // non-empty when curl --resolve semantics are active (connect to VIP IP, verify TLS against this hostname)
 }
 
@@ -131,7 +131,7 @@ func NewHTTPChecker(cfg *config.HTTPCheckConfig) (*HTTPChecker, error) {
 	}
 
 	if cfg.ResponseJQ != "" {
-		q, err := gojq.Parse(cfg.ResponseJQ)
+		q, err := config.CompileJQ(cfg.ResponseJQ)
 		if err != nil {
 			return nil, fmt.Errorf("invalid response_jq: %w", err)
 		}

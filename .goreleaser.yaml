@@ -80,6 +80,11 @@ nfpms:
           - src: packaging/config/pathosd.env
             dst: /etc/default/pathosd
             type: config|noreplace
+            # may hold secrets for %{VAR} placeholders; systemd reads it as root
+            file_info:
+              mode: 0640
+              owner: root
+              group: root
       rpm:
         dependencies:
           - systemd
@@ -102,6 +107,11 @@ nfpms:
           - src: packaging/config/pathosd.env
             dst: /etc/sysconfig/pathosd
             type: config|noreplace
+            # may hold secrets for %{VAR} placeholders; systemd reads it as root
+            file_info:
+              mode: 0640
+              owner: root
+              group: root
     rpm:
       summary: Health-aware BGP VIP announcer
       group: System Environment/Daemons

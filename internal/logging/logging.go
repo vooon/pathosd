@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"os"
 
-	charmlog "github.com/charmbracelet/log"
+	charmlog "charm.land/log/v2"
 )
 
 // Setup creates a structured slog.Logger and installs it as the global default.

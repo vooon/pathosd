@@ -50,7 +50,7 @@ Setting it on the one-hop router as well is harmless: TTL 1 on a directly connec
 pathosd logs every failed connection attempt at info level with the dial error (GoBGP keeps it at debug), and adds a hint when the error is `no route to host`:
 
 ```
-INFO failed to connect component=gobgp Topic=Peer Key=192.0.2.255 Error="dial tcp 192.0.2.255:179: connect: no route to host" hint="eBGP sessions dial with TTL 1 unless enable_multihop is set; ..."
+INFO  failed to connect component=gobgp Topic=Peer Key=192.0.2.255 Error="dial tcp 192.0.2.255:179: connect: no route to host" hint="eBGP sessions dial with TTL 1 unless enable_multihop is set; ..."
 ```
 
 ## OpenWrt/BIRD localhost peering

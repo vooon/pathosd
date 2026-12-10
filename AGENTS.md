@@ -15,7 +15,7 @@ Instructions for contributors/agents working in this repository (`pathosd`) — 
 - CLI: `github.com/alecthomas/kong` — subcommands `run`, `validate`, `check` (one-shot run of the configured checks), `healthcheck` (readiness probe of a running daemon over the HTTP API), `reload` (ask a running daemon to re-read its config, exit code says whether it was applied), `jq-test`; `--version`.
 - Hot reload (`internal/reload`): SIGHUP, `POST /api/v1/reload` and `pathosd reload` re-read the file. Only `vips` and `logging.level` change live; any other section rejects the reload whole (`config.RestartRequired`). Changed checks run in shadow until they reach a verdict, then replace the old ones (make-before-break). Adding a config section means deciding whether it is live or restart-only and covering it in `internal/config/diff.go`.
 - Container image: `FROM scratch` with only the binary, the CA bundle and passwd/group. No shell: health checks and exec diagnostics go through the binary (`pathosd healthcheck`, `pathosd check`). `Dockerfile.e2e` keeps Alpine because the e2e pod wraps the binary in a shell.
-- Logging: `charmbracelet/log` as `slog.Handler`.
+- Logging: `charm.land/log/v2` (charmbracelet/log) as `slog.Handler`.
 - Metrics: `prometheus/client_golang` (shared registry with GoBGP's built-in collectors).
 - Build/release: GoReleaser, multi-platform (linux amd64/arm64), Docker multi-arch.
 
@@ -31,7 +31,7 @@ internal/
   metrics/            Prometheus metrics definitions (custom registry)
   httpapi/            HTTP API (/healthz, /readyz, /status, /metrics, ad-hoc trigger)
   daemon/             FX wiring, lifecycle hooks
-  logging/            slog setup (charmbracelet/log)
+  logging/            slog setup (charm.land/log/v2)
   model/              Shared types (VIPState, HealthStatus, DaemonStatus)
 schema/               Generated JSON Schema
 docs/                 User docs, one topic per page (docs/README.md is the index); docs/checks/ one guide per check type

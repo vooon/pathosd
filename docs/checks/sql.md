@@ -351,6 +351,7 @@ GRANT pg_monitor TO pathosd;   -- only for pg_stat_* views
 
 ## Pitfalls
 
+- Only the configured `host`:`port` is contacted, with TLS exactly as configured. libpq environment variables such as `PGHOST` or `PGSSLMODE` do not add hosts or a plaintext retry.
 - Alias every expression (`SELECT @@read_only AS read_only`); MySQL otherwise names the column `@@read_only`, which jq cannot address with `.read_only`.
 - `SHOW STATUS LIKE` returns `Variable_name`/`Value` columns with string values; compare strings or use `tonumber`.
 - `timeout` must cover connect plus authentication plus the queries; a `rise: 2` with a 2 s interval means a fresh primary is announced about 4 s after it starts answering.

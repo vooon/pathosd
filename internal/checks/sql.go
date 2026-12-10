@@ -114,21 +114,39 @@ func sqlConnector(cfg *config.SQLCheckConfig) (driver.Connector, string, error) 
 		}
 		return conn, "mysql " + addr, nil
 	case config.SQLDriverPostgres:
-		pc, err := pgx.ParseConfig("")
+		pc, err := postgresConnConfig(cfg, tlsCfg)
 		if err != nil {
-			return nil, "", fmt.Errorf("postgres config: %w", err)
+			return nil, "", err
 		}
-		pc.Host = cfg.Host
-		pc.Port = cfg.Port
-		pc.User = cfg.User
-		pc.Password = cfg.Password
-		pc.Database = cfg.Database
-		pc.TLSConfig = tlsCfg
-		pc.ConnectTimeout = 5 * time.Second
 		return stdlib.GetConnector(*pc), "postgres " + addr, nil
 	default:
 		return nil, "", fmt.Errorf("unsupported sql driver %q", cfg.Driver)
 	}
+}
+
+// postgresConnConfig builds the pgx config for exactly one endpoint: the
+// configured host and port, with or without TLS as configured.
+func postgresConnConfig(cfg *config.SQLCheckConfig, tlsCfg *tls.Config) (*pgx.ConnConfig, error) {
+	pc, err := pgx.ParseConfig("")
+	if err != nil {
+		return nil, fmt.Errorf("postgres config: %w", err)
+	}
+	pc.Host = cfg.Host
+	pc.Port = cfg.Port
+	pc.User = cfg.User
+	pc.Password = cfg.Password
+	pc.Database = cfg.Database
+	pc.TLSConfig = tlsCfg
+	pc.ConnectTimeout = 5 * time.Second
+	// ParseConfig("") follows libpq: host and sslmode come from PGHOST,
+	// PGSSLMODE or built-in defaults (localhost with sslmode=prefer when no
+	// unix socket directory exists, as in the scratch image), and every
+	// extra host or the plaintext retry of "prefer" becomes a fallback.
+	// pgx tries fallbacks when the main endpoint fails, which would send
+	// the credentials to another server without TLS and let the check pass
+	// against it.
+	pc.Fallbacks = nil
+	return pc, nil
 }
 
 func sqlTLSConfig(cfg *config.SQLCheckConfig) (*tls.Config, error) {

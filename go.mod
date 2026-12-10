@@ -1,6 +1,6 @@
 module github.com/vooon/pathosd
 
-go 1.26.12
+go 1.27.5
 
 require (
 	charm.land/log/v2 v2.0.1

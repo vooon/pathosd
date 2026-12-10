@@ -1,9 +1,9 @@
 # pathosd Unit Test Guidelines
 
 ## Project Context
-- Module: `github.com/vooon/pathosd`, Go 1.26
+- Module: `github.com/vooon/pathosd`, Go 1.27
 - These are the conventions for unit-testing the health-check backends and the scheduler.
-- Use Go 1.26 features freely (e.g. `new(123)`)
+- Use Go 1.27 features freely (e.g. `new(123)`)
 
 ## Key Packages and Interfaces
 

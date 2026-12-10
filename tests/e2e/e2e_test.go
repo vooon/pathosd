@@ -47,6 +47,8 @@ const (
 	kafkaVIPPrefix   = "10.100.13.1/32"
 	kafkaTopicPrefix = "10.100.13.2/32"
 	kafkaSASLPrefix  = "10.100.13.3/32"
+	mongoRWPrefix    = "10.100.14.1/32"
+	mongoAuthPrefix  = "10.100.14.3/32"
 	webVIPLockFile   = "/tmp/pathosd-web-vip-drain.lock"
 )
 
@@ -121,6 +123,8 @@ func TestE2E(t *testing.T) {
 		waitForPodReady(t, e2eNamespace, "app=mariadb", 240*time.Second)
 		waitForPodReady(t, e2eNamespace, "app=postgres", 240*time.Second)
 		waitForPodReady(t, e2eNamespace, "app=kafka", 240*time.Second)
+		waitForPodReady(t, e2eNamespace, "app=mongodb", 240*time.Second)
+		waitForPodReady(t, e2eNamespace, "app=mongodb-auth", 240*time.Second)
 		waitForPodReady(t, e2eNamespace, "app=pathosd", 120*time.Second)
 	})
 
@@ -158,7 +162,8 @@ func TestE2E(t *testing.T) {
 				vipStateFromStatus(status, "multi-vip") == "announced" &&
 				vipStateFromStatus(status, "listen-vip") == "announced" &&
 				vipStateFromStatus(status, "kafka-vip") == "announced" &&
-				vipStateFromStatus(status, "kafka-sasl-vip") == "announced"
+				vipStateFromStatus(status, "kafka-sasl-vip") == "announced" &&
+				vipStateFromStatus(status, "mongodb-auth-vip") == "announced"
 		})
 	})
 
@@ -263,6 +268,98 @@ func TestE2E(t *testing.T) {
 		status, err := getPathosdStatusNoFail()
 		require.NoError(t, err)
 		assert.Equal(t, "withdrawn", vipStateFromStatus(status, "kafka-topic-vip"))
+	})
+
+	// mongodb-rw-vip requires a primary of rs0. mongod starts with --replSet
+	// but without a replica set config, so it is neither primary nor
+	// secondary until the test initiates the set.
+	t.Run("mongodb_rw_vip_follows_replica_set_state", func(t *testing.T) {
+		type mongoResult struct {
+			Success bool   `json:"success"`
+			Detail  string `json:"detail"`
+			Details struct {
+				State      string `json:"state"`
+				Writable   bool   `json:"writable"`
+				ReplicaSet string `json:"replica_set"`
+			} `json:"details"`
+		}
+		trigger := func(vip string) mongoResult {
+			code, body, err := apiRequestNoFail(http.MethodPost, "/api/v1/vips/"+vip+"/check", nil)
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, code, string(body))
+			var payload struct {
+				Result mongoResult `json:"result"`
+			}
+			require.NoError(t, json.Unmarshal(body, &payload))
+			return payload.Result
+		}
+
+		status, err := getPathosdStatusNoFail()
+		require.NoError(t, err)
+		assert.Equal(t, "withdrawn", vipStateFromStatus(status, "mongodb-rw-vip"))
+		assert.Equal(t, "withdrawn", vipStateFromStatus(status, "mongodb-ro-vip"))
+		before := trigger("mongodb-rw-vip")
+		assert.False(t, before.Success)
+		assert.Contains(t, before.Detail, "node is other, want primary")
+		assert.Equal(t, "other", before.Details.State)
+		routes := frrRoutes(t)
+		_, ok := routes[mongoRWPrefix]
+		assert.False(t, ok, "FRR must not have the mongodb-rw-vip route yet")
+
+		auth := trigger("mongodb-auth-vip")
+		assert.True(t, auth.Success, auth.Detail)
+		assert.Equal(t, "standalone", auth.Details.State)
+
+		kubectl(t, "-n", e2eNamespace, "exec", "deploy/mongodb", "--",
+			"mongosh", "--quiet", "--eval", `rs.initiate({_id: "rs0", members: [{_id: 0, host: "localhost:27017"}]})`)
+
+		waitForCondition(t, "mongodb-rw-vip announced after rs.initiate", 60*time.Second, 1*time.Second, func() bool {
+			status, err := getPathosdStatusNoFail()
+			return err == nil && vipStateFromStatus(status, "mongodb-rw-vip") == "announced"
+		})
+		after := trigger("mongodb-rw-vip")
+		assert.True(t, after.Success, after.Detail)
+		assert.Equal(t, "primary", after.Details.State)
+		assert.True(t, after.Details.Writable)
+		assert.Equal(t, "rs0", after.Details.ReplicaSet)
+		waitForCondition(t, "FRR has mongodb-rw-vip route", 30*time.Second, 1*time.Second, func() bool {
+			routes, err := frrRoutesNoFail()
+			if err != nil {
+				return false
+			}
+			_, ok := routes[mongoRWPrefix]
+			return ok
+		})
+
+		ro := trigger("mongodb-ro-vip")
+		assert.False(t, ro.Success)
+		assert.Contains(t, ro.Detail, "node is primary, want secondary")
+		status, err = getPathosdStatusNoFail()
+		require.NoError(t, err)
+		assert.Equal(t, "withdrawn", vipStateFromStatus(status, "mongodb-ro-vip"))
+	})
+
+	t.Run("mongodb_down_withdraws_and_recovers", func(t *testing.T) {
+		scaleDeploy(t, e2eNamespace, "mongodb-auth", 0)
+		waitForCondition(t, "mongodb-auth-vip withdrawn", 30*time.Second, 1*time.Second, func() bool {
+			status, err := getPathosdStatusNoFail()
+			return err == nil && vipStateFromStatus(status, "mongodb-auth-vip") == "withdrawn"
+		})
+		waitForCondition(t, "FRR drops the mongodb-auth-vip route", 30*time.Second, 1*time.Second, func() bool {
+			routes, err := frrRoutesNoFail()
+			if err != nil {
+				return false
+			}
+			_, ok := routes[mongoAuthPrefix]
+			return !ok
+		})
+
+		scaleDeploy(t, e2eNamespace, "mongodb-auth", 1)
+		waitForPodReady(t, e2eNamespace, "app=mongodb-auth", 240*time.Second)
+		waitForCondition(t, "mongodb-auth-vip announced again", 90*time.Second, 1*time.Second, func() bool {
+			status, err := getPathosdStatusNoFail()
+			return err == nil && vipStateFromStatus(status, "mongodb-auth-vip") == "announced"
+		})
 	})
 
 	// SQL primary/replica routing. Each database pod runs pathosd as a

@@ -250,7 +250,7 @@ func validateVIP(prefix string, v *VIPConfig, names, prefixes map[string]bool) [
 
 	// Exactly one of check / checks.
 	single := v.Check.Type != "" || v.Check.HTTP != nil || v.Check.DNS != nil || v.Check.Ping != nil ||
-		v.Check.TCP != nil || v.Check.UDP != nil || v.Check.GRPC != nil || v.Check.Listen != nil || v.Check.SQL != nil || v.Check.Kafka != nil
+		v.Check.TCP != nil || v.Check.UDP != nil || v.Check.GRPC != nil || v.Check.Listen != nil || v.Check.SQL != nil || v.Check.Kafka != nil || v.Check.MongoDB != nil
 	switch {
 	case single && len(v.Checks) > 0:
 		add(prefix+".checks", "cannot be combined with check; move the single check into the list")
@@ -445,6 +445,13 @@ func validateCheck(prefix string, c *CheckConfig, vipPrefix string) []error {
 			errs = append(errs, validateKafkaCheck(prefix+".kafka", c.Kafka, vipPrefix)...)
 		}
 
+	case CheckTypeMongoDB:
+		if c.MongoDB == nil {
+			add(prefix+".mongodb", "required when type is \"mongodb\"")
+		} else {
+			errs = append(errs, validateMongoDBCheck(prefix+".mongodb", c.MongoDB, vipPrefix)...)
+		}
+
 	case CheckTypeGRPC:
 		if c.GRPC == nil {
 			add(prefix+".grpc", "required when type is \"grpc\"")
@@ -458,6 +465,46 @@ func validateCheck(prefix string, c *CheckConfig, vipPrefix string) []error {
 		add(prefix+".type", fmt.Sprintf("unsupported check type %q", c.Type))
 	}
 
+	return errs
+}
+
+func validateMongoDBCheck(prefix string, m *MongoDBCheckConfig, vipPrefix string) []error {
+	var errs []error
+	add := func(path, msg string) {
+		errs = append(errs, fmt.Errorf("%s: %s", path, msg))
+	}
+	if m.Host == "" && !isSingleHost(vipPrefix) {
+		add(prefix+".host", "required when VIP prefix is not /32 or /128")
+	}
+	switch m.NodeState {
+	case "", MongoDBNodeStateAny, MongoDBNodeStatePrimary, MongoDBNodeStateSecondary:
+	default:
+		add(prefix+".node_state", fmt.Sprintf("must be any, primary or secondary, got %q", m.NodeState))
+	}
+	if m.User == "" {
+		if m.Password != "" {
+			add(prefix+".password", "requires user")
+		}
+		if m.AuthSource != "" {
+			add(prefix+".auth_source", "requires user")
+		}
+	} else if m.Password == "" {
+		add(prefix+".password", "required when user is set")
+	}
+	if !m.TLS {
+		if m.TLSInsecure {
+			add(prefix+".tls_insecure", "requires tls: true")
+		}
+		if m.TLSCACert != "" {
+			add(prefix+".tls_ca_cert", "requires tls: true")
+		}
+		if m.TLSServerName != "" {
+			add(prefix+".tls_server_name", "requires tls: true")
+		}
+	}
+	if m.TLSInsecure && m.TLSCACert != "" {
+		add(prefix+".tls_insecure", "mutually exclusive with tls_ca_cert")
+	}
 	return errs
 }
 

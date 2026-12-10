@@ -21,6 +21,15 @@ const (
 	CheckTypeSQL = "sql"
 	// CheckTypeKafka asks a Kafka broker for cluster metadata.
 	CheckTypeKafka = "kafka"
+	// CheckTypeMongoDB asks one mongod/mongos for its replica set state.
+	CheckTypeMongoDB = "mongodb"
+)
+
+// Node states accepted by MongoDBCheckConfig.NodeState.
+const (
+	MongoDBNodeStateAny       = "any"
+	MongoDBNodeStatePrimary   = "primary"
+	MongoDBNodeStateSecondary = "secondary"
 )
 
 // SASL mechanisms accepted by KafkaSASLConfig.Mechanism.
@@ -331,7 +340,7 @@ type CheckConfig struct {
 	// the check type; required when a VIP has several checks of the same type.
 	Name string `yaml:"name,omitempty" json:"name,omitempty" toml:"name,omitempty" jsonschema:"pattern=^[A-Za-z_][A-Za-z0-9_]*$"`
 	// Health check backend type.
-	Type string `yaml:"type" json:"type" toml:"type" jsonschema:"required,enum=http,enum=dns,enum=ping,enum=udp,enum=tcp,enum=grpc,enum=listen,enum=sql,enum=kafka"`
+	Type string `yaml:"type" json:"type" toml:"type" jsonschema:"required,enum=http,enum=dns,enum=ping,enum=udp,enum=tcp,enum=grpc,enum=listen,enum=sql,enum=kafka,enum=mongodb"`
 	// Export check-type-specific metrics for this VIP (ping RTT histogram and packet loss,
 	// HTTP status code and TLS certificate expiry, DNS rcode and answer count per name,
 	// gRPC status code). Off by default to keep the metric set small.
@@ -360,6 +369,8 @@ type CheckConfig struct {
 	SQL *SQLCheckConfig `yaml:"sql,omitempty" json:"sql,omitempty" toml:"sql,omitempty"`
 	// Kafka check configuration (required when type is "kafka").
 	Kafka *KafkaCheckConfig `yaml:"kafka,omitempty" json:"kafka,omitempty" toml:"kafka,omitempty"`
+	// MongoDB check configuration (required when type is "mongodb").
+	MongoDB *MongoDBCheckConfig `yaml:"mongodb,omitempty" json:"mongodb,omitempty" toml:"mongodb,omitempty"`
 	// gRPC check configuration (required when type is "grpc").
 	GRPC *GRPCCheckConfig `yaml:"grpc,omitempty" json:"grpc,omitempty" toml:"grpc,omitempty"`
 }
@@ -516,6 +527,37 @@ type KafkaCheckConfig struct {
 	Topic string `yaml:"topic,omitempty" json:"topic,omitempty" toml:"topic,omitempty"`
 	// Minimum number of brokers the metadata must list. Default: 1.
 	MinBrokers int `yaml:"min_brokers,omitempty" json:"min_brokers,omitempty" toml:"min_brokers,omitempty" jsonschema:"minimum=1,default=1"`
+}
+
+// MongoDBCheckConfig defines a check that connects directly to one mongod
+// or mongos (no replica set discovery), authenticates when a user is set and
+// runs "hello". It passes when the node's state matches node_state.
+type MongoDBCheckConfig struct {
+	// Server host (IP or DNS name). Defaults to the VIP prefix IP for /32 or /128.
+	Host string `yaml:"host" json:"host" toml:"host"`
+	// Server port. Default: 27017.
+	Port uint16 `yaml:"port" json:"port" toml:"port" jsonschema:"minimum=1,maximum=65535,default=27017"`
+	// User name. Omit to run an unauthenticated "hello", which mongod answers
+	// even with access control enabled.
+	User string `yaml:"user,omitempty" json:"user,omitempty" toml:"user,omitempty"`
+	// Password; use an environment placeholder (%{MONGODB_PASSWORD}) rather than a literal. Requires user.
+	Password string `yaml:"password,omitempty" json:"password,omitempty" toml:"password,omitempty"`
+	// Database the user is defined in. Requires user. Default: admin.
+	AuthSource string `yaml:"auth_source,omitempty" json:"auth_source,omitempty" toml:"auth_source,omitempty" jsonschema:"default=admin"`
+	// Required node state. any: writable primary, standalone, mongos or
+	// secondary; primary: accepts writes (replica set primary, standalone or
+	// mongos); secondary: replica set secondary only. Default: any.
+	NodeState string `yaml:"node_state,omitempty" json:"node_state,omitempty" toml:"node_state,omitempty" jsonschema:"enum=any,enum=primary,enum=secondary,default=any"`
+	// Replica set name the node must report. Empty: not checked.
+	ReplicaSet string `yaml:"replica_set,omitempty" json:"replica_set,omitempty" toml:"replica_set,omitempty"`
+	// Enable TLS. Default: false (plaintext).
+	TLS bool `yaml:"tls,omitempty" json:"tls,omitempty" toml:"tls,omitempty" jsonschema:"default=false"`
+	// Skip certificate verification. Requires tls=true. Mutually exclusive with tls_ca_cert.
+	TLSInsecure bool `yaml:"tls_insecure,omitempty" json:"tls_insecure,omitempty" toml:"tls_insecure,omitempty" jsonschema:"default=false"`
+	// Path to a PEM-encoded CA certificate for verification. Requires tls=true.
+	TLSCACert string `yaml:"tls_ca_cert,omitempty" json:"tls_ca_cert,omitempty" toml:"tls_ca_cert,omitempty"`
+	// Server name for certificate verification. Defaults to host. Requires tls=true.
+	TLSServerName string `yaml:"tls_server_name,omitempty" json:"tls_server_name,omitempty" toml:"tls_server_name,omitempty"`
 }
 
 // KafkaSASLConfig holds SASL credentials for the Kafka check.

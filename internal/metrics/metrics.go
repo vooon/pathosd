@@ -56,6 +56,8 @@ type Metrics struct {
 	SQLQueryPassed     *prometheus.GaugeVec
 	KafkaBrokers       *prometheus.GaugeVec
 	KafkaLeaderless    *prometheus.GaugeVec
+	MongoDBWritable    *prometheus.GaugeVec
+	MongoDBSecondary   *prometheus.GaugeVec
 
 	// Config reload bookkeeping (see internal/reload).
 	ConfigReloadTotal         *prometheus.CounterVec
@@ -238,6 +240,14 @@ func New(checkBuckets []float64) *Metrics {
 			Name: "pathosd_kafka_partitions_without_leader",
 			Help: "Partitions of the configured topic without a leader in the last kafka check (check.detailed_metrics only).",
 		}, []string{"vip", "nlri", "check"}),
+		MongoDBWritable: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "pathosd_mongodb_writable",
+			Help: "1 when the node accepted writes (primary, standalone or mongos) in the last mongodb check, else 0 (check.detailed_metrics only).",
+		}, []string{"vip", "nlri", "check"}),
+		MongoDBSecondary: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "pathosd_mongodb_secondary",
+			Help: "1 when the node was a replica set secondary in the last mongodb check, else 0 (check.detailed_metrics only).",
+		}, []string{"vip", "nlri", "check"}),
 
 		ConfigReloadTotal: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "pathosd_config_reload_total",
@@ -290,6 +300,8 @@ func New(checkBuckets []float64) *Metrics {
 		m.SQLQueryPassed,
 		m.KafkaBrokers,
 		m.KafkaLeaderless,
+		m.MongoDBWritable,
+		m.MongoDBSecondary,
 		m.ConfigReloadTotal,
 		m.ConfigLastReloadSuccess,
 		m.ConfigLastReloadTimestamp,
@@ -328,6 +340,9 @@ func (m *Metrics) ObserveCheckDetails(vip, nlri, check string, details model.Che
 	case *model.KafkaDetails:
 		m.KafkaBrokers.WithLabelValues(vip, nlri, check).Set(float64(d.Brokers))
 		m.KafkaLeaderless.WithLabelValues(vip, nlri, check).Set(float64(d.PartitionsWithoutLeader))
+	case *model.MongoDBDetails:
+		m.MongoDBWritable.WithLabelValues(vip, nlri, check).Set(boolGauge(d.Writable))
+		m.MongoDBSecondary.WithLabelValues(vip, nlri, check).Set(boolGauge(d.State == "secondary"))
 	case *model.SQLDetails:
 		for _, q := range d.Queries {
 			m.SQLQueryRows.WithLabelValues(vip, nlri, check, q.Name).Set(float64(q.Rows))
@@ -353,6 +368,7 @@ func (m *Metrics) vipVecs() []interface {
 		m.PingRTT, m.PingPacketLoss, m.HTTPResponseStatus, m.HTTPTLSCertExpiry,
 		m.DNSRcode, m.DNSAnswers, m.GRPCStatusCode, m.ListenSockets,
 		m.SQLQueryRows, m.SQLQueryDuration, m.SQLQueryPassed, m.KafkaBrokers, m.KafkaLeaderless,
+		m.MongoDBWritable, m.MongoDBSecondary,
 	}
 }
 
@@ -369,4 +385,11 @@ func (m *Metrics) DeleteCheckSeries(vip, check string) {
 	for _, vec := range m.vipVecs() {
 		vec.DeletePartialMatch(prometheus.Labels{"vip": vip, "check": check})
 	}
+}
+
+func boolGauge(b bool) float64 {
+	if b {
+		return 1
+	}
+	return 0
 }

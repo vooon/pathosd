@@ -287,6 +287,52 @@ data:
               password: "%{E2E_KAFKA_PASSWORD}"
         policy:
           fail_action: withdraw
+      # mongodb-rw-vip: needs a primary of rs0; the replica set is not
+      # initiated at start, so this VIP begins withdrawn.
+      # mongodb-ro-vip: needs a secondary; never true on a one-member set.
+      # mongodb-auth-vip: standalone server with a SCRAM login per check.
+      - name: mongodb-rw-vip
+        prefix: 10.100.14.1/32
+        check:
+          type: mongodb
+          interval: 2s
+          timeout: 1s
+          rise: 2
+          fall: 2
+          detailed_metrics: true
+          mongodb:
+            host: mongodb.pathosd-e2e.svc.cluster.local
+            node_state: primary
+            replica_set: rs0
+        policy:
+          fail_action: withdraw
+      - name: mongodb-ro-vip
+        prefix: 10.100.14.2/32
+        check:
+          type: mongodb
+          interval: 2s
+          timeout: 1s
+          rise: 2
+          fall: 2
+          mongodb:
+            host: mongodb.pathosd-e2e.svc.cluster.local
+            node_state: secondary
+        policy:
+          fail_action: withdraw
+      - name: mongodb-auth-vip
+        prefix: 10.100.14.3/32
+        check:
+          type: mongodb
+          interval: 2s
+          timeout: 1s
+          rise: 2
+          fall: 2
+          mongodb:
+            host: mongodb-auth.pathosd-e2e.svc.cluster.local
+            user: pathosd
+            password: "%{E2E_MONGODB_PASSWORD}"
+        policy:
+          fail_action: withdraw
       - name: squid-vip
         prefix: 10.100.7.1/32
         check:
@@ -401,6 +447,8 @@ spec:
                   fieldPath: status.podIP
             - name: E2E_KAFKA_PASSWORD
               value: e2e-kafka
+            - name: E2E_MONGODB_PASSWORD
+              value: e2e-mongodb
           ports:
             - containerPort: 59179
               name: http

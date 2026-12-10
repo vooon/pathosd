@@ -66,6 +66,9 @@ jobs:
           done
           echo "=== kafka logs ==="
           kubectl -n pathosd-e2e logs deploy/kafka --tail=60 || true
+          echo "=== mongodb logs ==="
+          kubectl -n pathosd-e2e logs deploy/mongodb --tail=40 || true
+          kubectl -n pathosd-e2e logs deploy/mongodb-auth --tail=40 || true
           echo "=== FRR logs ==="
           kubectl -n pathosd-e2e logs frr --tail=50 || true
           echo "=== FRR BGP summary ==="

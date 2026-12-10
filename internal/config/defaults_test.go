@@ -707,6 +707,30 @@ func TestApplyDefaults_KafkaCheck(t *testing.T) {
 	assert.Equal(t, &KafkaCheckConfig{Host: "broker.example", Port: 9093, ClientID: "x", MinBrokers: 3}, cfg.VIPs[0].Check.Kafka)
 }
 
+func TestApplyDefaults_MongoDBCheck(t *testing.T) {
+	cfg := &Config{VIPs: []VIPConfig{{
+		Name: "v", Prefix: "203.0.113.1/32",
+		Check: CheckConfig{Type: CheckTypeMongoDB},
+	}}}
+	ApplyDefaults(cfg)
+	m := cfg.VIPs[0].Check.MongoDB
+	require.NotNil(t, m)
+	assert.Equal(t, "203.0.113.1", m.Host)
+	assert.Equal(t, uint16(27017), m.Port)
+	assert.Equal(t, MongoDBNodeStateAny, m.NodeState)
+	assert.Empty(t, m.AuthSource, "auth_source stays empty without a user")
+
+	cfg.VIPs[0].Check.MongoDB = &MongoDBCheckConfig{User: "u", Password: "p"}
+	ApplyDefaults(cfg)
+	assert.Equal(t, "admin", cfg.VIPs[0].Check.MongoDB.AuthSource)
+
+	custom := MongoDBCheckConfig{Host: "db.example", Port: 27018, User: "u", Password: "p", AuthSource: "ops", NodeState: MongoDBNodeStateSecondary, ReplicaSet: "rs0"}
+	cfg.VIPs[0].Check.MongoDB = &custom
+	want := custom
+	ApplyDefaults(cfg)
+	assert.Equal(t, &want, cfg.VIPs[0].Check.MongoDB)
+}
+
 func TestApplyDefaults_SQLCheck(t *testing.T) {
 	mk := func(driver string) *Config {
 		return &Config{VIPs: []VIPConfig{{

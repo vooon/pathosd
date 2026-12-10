@@ -13,6 +13,7 @@ One page per check type, each starting with the smallest working config and endi
 | `listen` | a local socket is bound to the port, no traffic sent | collectors that must not receive probes, pre-flight before announcing | [listen.md](https://github.com/vooon/pathosd/blob/main/docs/checks/listen.md) |
 | `sql` | queries succeed and rows satisfy a jq condition | MySQL/MariaDB and PostgreSQL, primary/replica routing | [sql.md](https://github.com/vooon/pathosd/blob/main/docs/checks/sql.md) |
 | `kafka` | broker metadata, optional topic leadership, TLS/SASL | Kafka brokers and clusters | [kafka.md](https://github.com/vooon/pathosd/blob/main/docs/checks/kafka.md) |
+| `mongodb` | `hello` answered (after login when configured) and the node is primary/secondary as required | MongoDB replica set members, read/write routing, mongos | [mongodb.md](https://github.com/vooon/pathosd/blob/main/docs/checks/mongodb.md) |
 
 There is deliberately no `exec` check and no embedded scripting language. The reasons are in [Why there is no exec check](https://github.com/vooon/pathosd/blob/main/docs/design/no-exec-no-scripting.md).
 

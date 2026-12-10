@@ -19,6 +19,8 @@
 | sql | `pathosd_sql_query_duration_seconds{query}` | duration of the query in the last run |
 | kafka | `pathosd_kafka_brokers` | brokers listed in the metadata of the last run |
 | kafka | `pathosd_kafka_partitions_without_leader` | partitions of the configured topic without a leader |
+| mongodb | `pathosd_mongodb_writable` | 1 when the node accepted writes (primary, standalone or mongos) |
+| mongodb | `pathosd_mongodb_secondary` | 1 when the node was a replica set secondary |
 
 VIPs with `require_local_address` additionally export `pathosd_vip_local_address_assigned` (1 while the address is configured on the host).
 

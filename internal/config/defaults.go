@@ -99,6 +99,21 @@ func applySQLDefaults(s *SQLCheckConfig, vipPrefix string) {
 	}
 }
 
+func applyMongoDBDefaults(m *MongoDBCheckConfig, vipPrefix string) {
+	if m.Host == "" {
+		m.Host = vipHostIP(vipPrefix)
+	}
+	if m.Port == 0 {
+		m.Port = 27017
+	}
+	if m.User != "" && m.AuthSource == "" {
+		m.AuthSource = "admin"
+	}
+	if m.NodeState == "" {
+		m.NodeState = MongoDBNodeStateAny
+	}
+}
+
 func applyKafkaDefaults(k *KafkaCheckConfig, vipPrefix string) {
 	if k.Host == "" {
 		k.Host = vipHostIP(vipPrefix)
@@ -214,6 +229,12 @@ func applyCheckDefaults(c *CheckConfig, vipPrefix string) {
 			c.Kafka = &KafkaCheckConfig{}
 		}
 		applyKafkaDefaults(c.Kafka, vipPrefix)
+
+	case CheckTypeMongoDB:
+		if c.MongoDB == nil {
+			c.MongoDB = &MongoDBCheckConfig{}
+		}
+		applyMongoDBDefaults(c.MongoDB, vipPrefix)
 
 	case CheckTypeTCP:
 		if c.TCP == nil {

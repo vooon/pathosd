@@ -28,6 +28,7 @@ All E2E manifests are in `tests/e2e/manifests/`, with one file per component:
 - `mariadb.yaml`
 - `postgres.yaml`
 - `kafka.yaml`
+- `mongodb.yaml`
 - `pathosd.yaml`
 
 Each file can include multiple Kubernetes resources (`ConfigMap`, `Deployment`/`Pod`, `Service`) for that component.
@@ -47,6 +48,8 @@ Each file can include multiple Kubernetes resources (`ConfigMap`, `Deployment`/`
 - `mariadb-primary` / `mariadb-replica`: MariaDB with binlog replication, each pod with a pathosd sidecar (ASN 65100) announcing `mysql-rw` / `mysql-ro`
 - `postgres-primary` / `postgres-replica`: PostgreSQL with a streaming standby, each pod with a pathosd sidecar announcing `pg-rw` / `pg-ro`
 - `kafka`: single-node KRaft broker with PLAINTEXT (9092) and SASL_PLAINTEXT/PLAIN (9094) listeners for `kafka-vip`, `kafka-topic-vip`, `kafka-sasl-vip`
+- `mongodb`: `mongod --replSet rs0`, not initiated at start, for `mongodb-rw-vip` and `mongodb-ro-vip`
+- `mongodb-auth`: standalone `mongod` with access control for `mongodb-auth-vip`
 
 All components run in namespace `pathosd-e2e` on an IPv4 k3d/k3s cluster. IPv6 VIP routes are carried over IPv4-transport MP-BGP (no host IPv6 required).
 
@@ -123,6 +126,12 @@ Replication uses the images' own mechanisms: the MariaDB replica starts with `MA
 - Listeners: `PLAINTEXT://:9092` and `SASL_PLAINTEXT://:9094` with the PLAIN mechanism; the JAAS file (user `pathosd`) comes from a ConfigMap via `KAFKA_OPTS=-Djava.security.auth.login.config=...`
 - `auto.create.topics.enable=false`: topic `e2e` only exists once the test creates it with `kafka-topics.sh`
 
+### MongoDB (`mongodb.yaml`)
+
+- Image: `mongo:8.0.40`, 256 MB WiredTiger cache
+- `mongodb`: started with `--replSet rs0` and no replica set config, so `hello` reports neither primary nor secondary until the test runs `rs.initiate()` through `mongosh`
+- `mongodb-auth`: standalone, root user `pathosd` created by the image from `MONGO_INITDB_ROOT_*` (which also enables `--auth`)
+
 ### pathosd (`pathosd.yaml`)
 
 - Image: `pathosd:e2e`
@@ -150,6 +159,9 @@ Configured VIPs:
 - `kafka-vip` (`10.100.13.1/32`): Kafka broker metadata over PLAINTEXT, `fail_action: withdraw`
 - `kafka-topic-vip` (`10.100.13.2/32`): same plus `topic: e2e` (must exist with a leader per partition), starts withdrawn
 - `kafka-sasl-vip` (`10.100.13.3/32`): Kafka over SASL_PLAINTEXT with PLAIN credentials from `%{E2E_KAFKA_PASSWORD}`
+- `mongodb-rw-vip` (`10.100.14.1/32`): MongoDB `node_state: primary` with `replica_set: rs0`, starts withdrawn
+- `mongodb-ro-vip` (`10.100.14.2/32`): MongoDB `node_state: secondary`, never announced (one-member set)
+- `mongodb-auth-vip` (`10.100.14.3/32`): standalone MongoDB with SCRAM credentials from `%{E2E_MONGODB_PASSWORD}`
 
 ## Test Implementation
 
@@ -209,6 +221,10 @@ Main test file: `tests/e2e/e2e_test.go` (`//go:build e2e`).
     - `kafka-vip` and `kafka-sasl-vip` announced; `kafka-topic-vip` withdrawn, trigger reports `topic "e2e"` missing with the broker count
     - create topic `e2e` (2 partitions): `kafka-topic-vip` announced, trigger details show 2 partitions with leaders and the cluster ID, FRR has the route
     - scale kafka to 0: all three withdrawn and gone from FRR; scale back: plain and SASL VIPs return, `kafka-topic-vip` stays withdrawn (fresh storage, no topic)
+23. MongoDB:
+    - `mongodb-auth-vip` announced (trigger reports `standalone`); `mongodb-rw-vip` and `mongodb-ro-vip` withdrawn, trigger reports `node is other, want primary`
+    - `rs.initiate()`: `mongodb-rw-vip` announced, trigger details show `primary`, writable, `rs0`, FRR has the route; `mongodb-ro-vip` stays withdrawn with `node is primary, want secondary`
+    - scale `mongodb-auth` to 0: `mongodb-auth-vip` withdrawn and gone from FRR; scale back: announced again
 
 ### FRR vs BIRD assertions
 
@@ -225,7 +241,7 @@ Workflow: `.github/workflows/e2e.yaml`
 4. Apply all manifests.
 5. Wait for `frr`, `bird`, `squid`, `nginx`, `coredns`, `etcd`, `pathosd` pods (the test itself waits for the database pods).
 6. Run `go test -tags=e2e -v -timeout=12m -count=1 ./tests/e2e/...`.
-7. On failure, dump pod status, pathosd logs, database pod status and sidecar logs, kafka logs, FRR logs + summary, bird logs + `birdc show protocols all`, and squid logs.
+7. On failure, dump pod status, pathosd logs, database pod status and sidecar logs, kafka logs, mongodb logs, FRR logs + summary, bird logs + `birdc show protocols all`, and squid logs.
 
 ## Local Commands
 

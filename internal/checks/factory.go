@@ -48,6 +48,11 @@ func NewChecker(cfg *config.CheckConfig) (Checker, error) {
 			return nil, fmt.Errorf("kafka check config is nil")
 		}
 		return NewKafkaChecker(cfg.Kafka)
+	case config.CheckTypeMongoDB:
+		if cfg.MongoDB == nil {
+			return nil, fmt.Errorf("mongodb check config is nil")
+		}
+		return NewMongoDBChecker(cfg.MongoDB)
 	case config.CheckTypeGRPC:
 		if cfg.GRPC == nil {
 			return nil, fmt.Errorf("grpc check config is nil")

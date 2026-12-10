@@ -147,6 +147,15 @@ func TestObserveCheckDetails(t *testing.T) {
 		assert.Equal(t, float64(2), testutil.ToFloat64(m.KafkaLeaderless.WithLabelValues(vip, nlri, "kafka")))
 	})
 
+	t.Run("mongodb", func(t *testing.T) {
+		m.ObserveCheckDetails(vip, nlri, "mongodb", &model.MongoDBDetails{State: "secondary", ReplicaSet: "rs0"})
+		assert.Equal(t, float64(0), testutil.ToFloat64(m.MongoDBWritable.WithLabelValues(vip, nlri, "mongodb")))
+		assert.Equal(t, float64(1), testutil.ToFloat64(m.MongoDBSecondary.WithLabelValues(vip, nlri, "mongodb")))
+		m.ObserveCheckDetails(vip, nlri, "mongodb", &model.MongoDBDetails{State: "primary", Writable: true, ReplicaSet: "rs0"})
+		assert.Equal(t, float64(1), testutil.ToFloat64(m.MongoDBWritable.WithLabelValues(vip, nlri, "mongodb")))
+		assert.Equal(t, float64(0), testutil.ToFloat64(m.MongoDBSecondary.WithLabelValues(vip, nlri, "mongodb")))
+	})
+
 	t.Run("sql", func(t *testing.T) {
 		m.ObserveCheckDetails(vip, nlri, "sql", &model.SQLDetails{Queries: []model.SQLQueryDetails{
 			{Name: "q1", Rows: 1, Duration: 20 * time.Millisecond, Passed: true},

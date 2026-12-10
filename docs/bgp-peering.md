@@ -2,6 +2,10 @@
 
 Neighbors are explicit in `bgp.neighbors` (`address`, `peer_asn`, optional `local_address`, `passive`, `required`, `auth_password`, multihop, graceful restart); the [example configs](https://github.com/vooon/pathosd/blob/main/examples/) show every field. This page covers session security, a worked localhost peering with BIRD, and live inspection with the GoBGP CLI.
 
+## Received routes
+
+pathosd only originates its own VIPs. Routes a peer sends are rejected by a built-in import policy (`pathosd-local-only`): they never enter the RIB and are never passed on to another peer, so a host with two upstream sessions does not become a transit path, and a VIP prefix learned from a neighbour is not re-advertised after this node has withdrawn it. Received routes still show up in the adj-rib-in view (`gobgp neighbor <addr> adj-in`), marked as filtered. Peers do not need to filter what they send, but a full table still costs memory there; have the router send nothing or a default route.
+
 ## Session authentication (TCP MD5)
 
 BGP has no TLS. The deployed protections are TCP MD5 signatures (RFC 2385), its successor TCP-AO (RFC 5925, not yet supported by GoBGP) and GTSM/TTL security (RFC 5082). pathosd supports TCP MD5 per neighbor via `auth_password`: the kernel signs and verifies every segment, so a host that does not know the key cannot open, hijack or reset the session.

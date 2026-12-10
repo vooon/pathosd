@@ -894,3 +894,71 @@ func TestManagerIntegrationTCPMD5(t *testing.T) {
 		}, 3*time.Second, 200*time.Millisecond)
 	})
 }
+
+func listGlobalPaths(t *testing.T, m *Manager, prefix string) []*apiutil.Path {
+	t.Helper()
+
+	var out []*apiutil.Path
+	err := m.Server().ListPath(apiutil.ListPathRequest{
+		TableType: api.TableType_TABLE_TYPE_GLOBAL,
+		Family:    bgppacket.RF_IPv4_UC,
+		Prefixes: []*apiutil.LookupPrefix{{
+			Prefix:       prefix,
+			LookupOption: apiutil.LOOKUP_EXACT,
+		}},
+	}, func(_ bgppacket.NLRI, paths []*apiutil.Path) {
+		out = append(out, paths...)
+	})
+	require.NoError(t, err)
+	return out
+}
+
+// Three speakers in three ASNs: left -- middle -- right. A route originated
+// by left must not enter middle's RIB nor be re-advertised to right, while
+// middle's own VIP reaches both. Also covers the withdrawn-VIP case: middle
+// must not pass on left's path for a prefix it does not announce itself.
+func TestManagerIntegrationReceivedRoutesAreNotImportedOrReadvertised(t *testing.T) {
+	leftPort, middlePort, rightPort := reserveTCPPort(t), reserveTCPPort(t), reserveTCPPort(t)
+
+	// All three share 127.0.0.1, so each session is told apart by port and
+	// the peers of middle are passive on distinct loopback addresses.
+	start := func(asn uint32, routerID string, port int, listen string, neighbors ...config.NeighborConfig) *Manager {
+		m := NewManager(&config.Config{
+			Router: config.RouterConfig{ASN: asn, RouterID: routerID, LocalAddress: listen},
+			BGP:    config.BGPConfig{ListenPort: port, Neighbors: neighbors},
+		}, nil)
+		require.NoError(t, m.Start(context.Background()))
+		t.Cleanup(func() { m.Stop(context.Background()) })
+		require.NoError(t, m.AddPeers(context.Background()))
+		return m
+	}
+	left := start(65001, "127.0.0.11", leftPort, "127.0.0.11",
+		config.NeighborConfig{Name: "middle", Address: "127.0.0.12", PeerASN: 65002, Port: uint16(middlePort)})
+	right := start(65003, "127.0.0.13", rightPort, "127.0.0.13",
+		config.NeighborConfig{Name: "middle", Address: "127.0.0.12", PeerASN: 65002, Port: uint16(middlePort)})
+	middle := start(65002, "127.0.0.12", middlePort, "127.0.0.12",
+		config.NeighborConfig{Name: "left", Address: "127.0.0.11", PeerASN: 65001, Port: uint16(leftPort), Passive: true},
+		config.NeighborConfig{Name: "right", Address: "127.0.0.13", PeerASN: 65003, Port: uint16(rightPort), Passive: true})
+
+	waitForPeerEstablished(t, middle, "127.0.0.11")
+	waitForPeerEstablished(t, middle, "127.0.0.13")
+
+	const foreign, own = "10.9.0.1/32", "10.9.0.2/32"
+	require.NoError(t, left.AnnounceVIP(context.Background(), foreign, model.RouteAttrs{}))
+	require.NoError(t, middle.AnnounceVIP(context.Background(), own, model.RouteAttrs{}))
+
+	// middle's own VIP is originated to both peers.
+	require.Eventually(t, func() bool {
+		return len(listAdjOutPaths(t, middle, "127.0.0.11", own)) > 0 && len(listAdjOutPaths(t, middle, "127.0.0.13", own)) > 0
+	}, 8*time.Second, 100*time.Millisecond)
+	// left has sent its route to middle by now (same session, earlier update).
+	require.Eventually(t, func() bool {
+		return len(listAdjOutPaths(t, left, "127.0.0.12", foreign)) > 0
+	}, 8*time.Second, 100*time.Millisecond)
+
+	assert.Never(t, func() bool {
+		return len(listGlobalPaths(t, middle, foreign)) > 0 ||
+			len(listAdjOutPaths(t, middle, "127.0.0.13", foreign)) > 0
+	}, time.Second, 100*time.Millisecond, "a received route must not be imported or re-advertised")
+	assert.Empty(t, listGlobalPaths(t, right, own), "right is a pathosd speaker too and imports nothing")
+}

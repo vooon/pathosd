@@ -102,7 +102,47 @@ func (m *Manager) Start(ctx context.Context) error {
 	if err := m.server.StartBgp(ctx, req); err != nil {
 		return fmt.Errorf("starting BGP: %w", err)
 	}
+	if err := m.rejectReceivedRoutes(ctx); err != nil {
+		return err
+	}
 	slog.Info("BGP server started", "asn", m.cfg.Router.ASN, "router_id", m.cfg.Router.RouterID)
+	return nil
+}
+
+// localOnlyPolicy is the name of the import policy that accepts locally
+// originated paths.
+const localOnlyPolicy = "pathosd-local-only"
+
+// rejectReceivedRoutes installs a global import policy that accepts only
+// locally originated paths and rejects everything else. pathosd originates
+// its own VIPs and never needs a route from a peer; with GoBGP's default
+// (accept) a received route would enter the RIB and be re-advertised to the
+// other peers, including a VIP prefix this node has just withdrawn. A plain
+// default-reject would not do: GoBGP runs local paths through the same
+// import policy.
+func (m *Manager) rejectReceivedRoutes(ctx context.Context) error {
+	policy := &api.Policy{
+		Name: localOnlyPolicy,
+		Statements: []*api.Statement{{
+			Name:       localOnlyPolicy,
+			Conditions: &api.Conditions{RouteType: api.Conditions_ROUTE_TYPE_LOCAL},
+			Actions:    &api.Actions{RouteAction: api.RouteAction_ROUTE_ACTION_ACCEPT},
+		}},
+	}
+	if err := m.server.AddPolicy(ctx, &api.AddPolicyRequest{Policy: policy}); err != nil {
+		return fmt.Errorf("adding BGP import policy: %w", err)
+	}
+	err := m.server.SetPolicyAssignment(ctx, &api.SetPolicyAssignmentRequest{
+		Assignment: &api.PolicyAssignment{
+			Name:          "global",
+			Direction:     api.PolicyDirection_POLICY_DIRECTION_IMPORT,
+			Policies:      []*api.Policy{{Name: localOnlyPolicy}},
+			DefaultAction: api.RouteAction_ROUTE_ACTION_REJECT,
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("assigning BGP import policy: %w", err)
+	}
 	return nil
 }
 

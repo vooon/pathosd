@@ -3,10 +3,14 @@ package checks
 import (
 	"context"
 	"errors"
+	"net"
+	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/vooon/pathosd/internal/config"
@@ -209,4 +213,59 @@ func TestSQLConnector(t *testing.T) {
 		assert.False(t, r.Success)
 		assert.Contains(t, r.Detail, "postgres 127.0.0.1:1: connect:")
 	})
+}
+
+// libpq-style defaults and PG* variables must not add endpoints: when the
+// configured server fails, the check must not retry elsewhere or without TLS.
+func TestSQLChecker_PostgresUsesOnlyTheConfiguredEndpoint(t *testing.T) {
+	// A second server that would accept the fallback connection.
+	other, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = other.Close() })
+	var accepted atomic.Int32
+	go func() {
+		for {
+			conn, err := other.Accept()
+			if err != nil {
+				return
+			}
+			accepted.Add(1)
+			_ = conn.Close()
+		}
+	}()
+	otherPort := strconv.Itoa(other.Addr().(*net.TCPAddr).Port)
+
+	// The configured endpoint refuses connections.
+	closed, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	closedPort := uint16(closed.Addr().(*net.TCPAddr).Port)
+	require.NoError(t, closed.Close())
+
+	t.Setenv("PGHOST", "127.0.0.1,127.0.0.1")
+	t.Setenv("PGPORT", otherPort)
+	t.Setenv("PGSSLMODE", "prefer")
+
+	plain, err := pgx.ParseConfig("")
+	require.NoError(t, err)
+	require.NotEmpty(t, plain.Fallbacks, "the environment does add fallbacks to a default pgx config")
+
+	cfg := &config.SQLCheckConfig{Driver: "postgres", Host: "127.0.0.1", Port: closedPort, User: "u", Password: "p", TLS: true, TLSInsecure: true}
+	tlsCfg, err := sqlTLSConfig(cfg)
+	require.NoError(t, err)
+	pc, err := postgresConnConfig(cfg, tlsCfg)
+	require.NoError(t, err)
+	assert.Empty(t, pc.Fallbacks)
+	assert.Equal(t, "127.0.0.1", pc.Host)
+	assert.Equal(t, closedPort, pc.Port)
+	assert.NotNil(t, pc.TLSConfig)
+
+	c, err := NewSQLChecker(cfg)
+	require.NoError(t, err)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	r := c.Check(ctx)
+	assert.False(t, r.Success)
+	assert.Contains(t, r.Detail, "connect:")
+	time.Sleep(50 * time.Millisecond)
+	assert.Zero(t, accepted.Load(), "no connection to any other endpoint")
 }

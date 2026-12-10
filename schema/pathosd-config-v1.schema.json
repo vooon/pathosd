@@ -33,6 +33,9 @@
           "default": "120s"
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "required": [
@@ -56,6 +59,9 @@
           "type": "array",
           "description": "BGP communities attached to every announcement of this VIP (e.g. \"65535:100\"). Merged with lower_priority.communities when pessimized."
         }
+      },
+      "patternProperties": {
+        "^\\.": true
       },
       "additionalProperties": false,
       "type": "object",
@@ -89,6 +95,9 @@
           "minimum": 1,
           "description": "BFD detection time multiplier. Default: 0 (BFD daemon default, typically 3)."
         }
+      },
+      "patternProperties": {
+        "^\\.": true
       },
       "additionalProperties": false,
       "type": "object",
@@ -132,6 +141,9 @@
           "minItems": 1,
           "description": "List of BGP neighbors (peers) to establish sessions with."
         }
+      },
+      "patternProperties": {
+        "^\\.": true
       },
       "additionalProperties": false,
       "type": "object",
@@ -233,6 +245,9 @@
           "description": "gRPC check configuration (required when type is \"grpc\")."
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "required": [
@@ -274,6 +289,9 @@
           "description": "DNS query type. Default: A.",
           "default": "A"
         }
+      },
+      "patternProperties": {
+        "^\\.": true
       },
       "additionalProperties": false,
       "type": "object",
@@ -335,6 +353,9 @@
           "description": "Additional gRPC metadata sent with each call (analogous to HTTP headers)."
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "required": [
@@ -353,6 +374,9 @@
           "type": "string",
           "description": "gRPC listen address used when enabled. Supports host:port or unix:///path. Default: 127.0.0.1:50051."
         }
+      },
+      "patternProperties": {
+        "^\\.": true
       },
       "additionalProperties": false,
       "type": "object",
@@ -438,6 +462,9 @@
           "default": false
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "description": "HTTPCheckConfig defines an HTTP health check."
@@ -493,6 +520,9 @@
           "default": 1
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "description": "KafkaCheckConfig defines a check that connects to a Kafka broker (API version negotiation, optional TLS and SASL) and requests cluster metadata."
@@ -516,6 +546,9 @@
           "type": "string",
           "description": "Password; use an environment placeholder (%{KAFKA_PASSWORD}) rather than a literal."
         }
+      },
+      "patternProperties": {
+        "^\\.": true
       },
       "additionalProperties": false,
       "type": "object",
@@ -551,6 +584,9 @@
           "minimum": 0,
           "description": "Read the socket table of this process's network namespace (\u003cprocfs\u003e/\u003cpid\u003e/net)\ninstead of pathosd's own. Use 1 with paths.procfs pointing at the host's /proc\nto check host sockets from a container with its own network namespace.\nDefault: 0 (pathosd's namespace)."
         }
+      },
+      "patternProperties": {
+        "^\\.": true
       },
       "additionalProperties": false,
       "type": "object",
@@ -597,6 +633,9 @@
           "description": "Prefix console log records with a timestamp. Default: false when stderr is the\nsystemd journal (journald stores its own timestamps), true otherwise."
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "description": "LoggingConfig controls structured logging output."
@@ -617,6 +656,9 @@
           "type": "array",
           "description": "BGP communities to attach to pessimized route announcements (e.g. \"65535:666\")."
         }
+      },
+      "patternProperties": {
+        "^\\.": true
       },
       "additionalProperties": false,
       "type": "object",
@@ -681,6 +723,9 @@
           "description": "Server name for certificate verification. Defaults to host. Requires tls=true."
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "description": "MongoDBCheckConfig defines a check that connects directly to one mongod or mongos (no replica set discovery), authenticates when a user is set and runs \"hello\"."
@@ -737,6 +782,9 @@
           "description": "TCP MD5 signature password (RFC 2385) shared with this peer. The kernel signs and\nverifies every segment of the session, so a mismatch or a third host cannot open,\nhijack or reset it. Keep the secret out of the file with a %{ENV_VAR} placeholder.\nLinux limits the key to 80 bytes. Note: the embedded GoBGP gRPC API returns it in\npeer configuration, so keep that API on a local socket."
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "required": [
@@ -784,6 +832,9 @@
           "$ref": "#/$defs/OTelSignalConfig"
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "description": "OTelConfig configures OpenTelemetry export (traces, metrics, logs)."
@@ -811,6 +862,9 @@
           "description": "Additional headers for this signal, merged on top of the global otel.headers.\nSignal-level keys take precedence over global keys."
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "description": "OTelSignalConfig configures a single OTEL signal (traces, metrics, or logs)."
@@ -822,6 +876,9 @@
           "description": "Mount point of procfs. In a container mount the host's /proc at /host/proc\n(read-only) and set this to \"/host/proc\". Default: /proc.",
           "default": "/proc"
         }
+      },
+      "patternProperties": {
+        "^\\.": true
       },
       "additionalProperties": false,
       "type": "object",
@@ -867,6 +924,9 @@
           "default": 0
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "description": "PingCheckConfig defines an ICMP ping health check."
@@ -895,6 +955,9 @@
           "description": "BGP attributes used for pessimized announcements: on check failure when fail_action is lower_priority, and whenever lower_priority_file is present."
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "description": "PolicyConfig defines how VIP state changes on check failure."
@@ -920,6 +983,9 @@
           "type": "string",
           "description": "IPv6 local address used as the next-hop (and listen address) for IPv6\nVIP routes. Required when any VIP prefix is IPv6. Setting it also makes every\npeer negotiate IPv6 unicast, so an IPv6 VIP can be added later by reload. This\nis separate from local_address so an IPv4 peer source and IPv6 route next-hop\ncan coexist."
         }
+      },
+      "patternProperties": {
+        "^\\.": true
       },
       "additionalProperties": false,
       "type": "object",
@@ -998,6 +1064,9 @@
           "default": 100
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "required": [
@@ -1021,6 +1090,9 @@
           "description": "jq expression evaluated against the rows as a JSON array of\n{column: value} objects (numbers for numeric columns, strings otherwise);\nmust yield true. E.g. \".[0].Seconds_Behind_Source \u003c 60\" or\n\".[0].read_only == 0\". Empty: the query only has to succeed."
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "required": [
@@ -1040,6 +1112,9 @@
           "minimum": 1,
           "description": "TCP port to connect to. Required."
         }
+      },
+      "patternProperties": {
+        "^\\.": true
       },
       "additionalProperties": false,
       "type": "object",
@@ -1064,6 +1139,9 @@
           "type": "string",
           "description": "Payload to send with the probe datagram, as a string (YAML/TOML escapes such as\n\"\\x00\" or \"\\u0000\" work). Default: a single null byte."
         }
+      },
+      "patternProperties": {
+        "^\\.": true
       },
       "additionalProperties": false,
       "type": "object",
@@ -1132,6 +1210,9 @@
           "description": "Interface the VIP address must be on for require_local_address (e.g. dummy-vip). Any interface when empty."
         }
       },
+      "patternProperties": {
+        "^\\.": true
+      },
       "additionalProperties": false,
       "type": "object",
       "required": [
@@ -1182,6 +1263,9 @@
       "minItems": 1,
       "description": "List of Virtual IPs to announce via BGP, each with a health check."
     }
+  },
+  "patternProperties": {
+    "^\\.": true
   },
   "additionalProperties": false,
   "type": "object",

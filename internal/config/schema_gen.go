@@ -42,6 +42,18 @@ func main() {
 	schema.Description = "Configuration schema for pathosd — health-aware BGP VIP announcer"
 	schema.ID = "https://github.com/vooon/pathosd/schema/pathosd-config-v1.schema.json"
 
+	// The loader rejects unknown keys except those starting with ".", which
+	// hold YAML anchors; let every object accept them too.
+	allowHidden := func(s *jsonschema.Schema) {
+		if s != nil && s.Properties != nil {
+			s.PatternProperties = map[string]*jsonschema.Schema{`^\.`: jsonschema.TrueSchema}
+		}
+	}
+	allowHidden(schema)
+	for _, def := range schema.Definitions {
+		allowHidden(def)
+	}
+
 	data, err := json.MarshalIndent(schema, "", "  ")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error marshaling schema: %v\n", err)

@@ -177,6 +177,41 @@ func TestLoad_ExampleTOML(t *testing.T) {
 	assert.NotEmpty(t, cfg.VIPs)
 }
 
+func TestLoad_ParseErrorDoesNotQuoteExpandedSecrets(t *testing.T) {
+	t.Setenv("PATHOSD_TEST_SECRET", "SuperSecret123")
+	write := func(name, body string) string {
+		p := filepath.Join(t.TempDir(), name)
+		require.NoError(t, os.WriteFile(p, []byte(body), 0o600))
+		return p
+	}
+
+	for name, body := range map[string]string{
+		"syntax error next to the secret": "schema: v1\nrouter:\n  router_id: \"%{PATHOSD_TEST_SECRET}\"\n  asn: [1,\n",
+		"type error on the secret":        "schema: v1\nrouter:\n  asn: \"%{PATHOSD_TEST_SECRET}\"\n",
+		"type error near the secret":      "schema: v1\nrouter:\n  asn: notanumber\n  router_id: \"%{PATHOSD_TEST_SECRET}\"\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Load(write("c.yaml", body))
+			require.Error(t, err)
+			assert.NotContains(t, err.Error(), "SuperSecret123")
+			assert.NotContains(t, err.Error(), "router_id", "no source lines at all")
+			assert.Regexp(t, `YAML parse error: \[\d+:\d+\] `, err.Error(), "position and message are kept")
+		})
+	}
+
+	t.Run("toml", func(t *testing.T) {
+		_, err := Load(write("c.toml", "schema = \"v1\"\n[router]\nrouter_id = \"%{PATHOSD_TEST_SECRET}\"\nasn = [1,\n"))
+		require.Error(t, err)
+		assert.NotContains(t, err.Error(), "SuperSecret123")
+	})
+
+	t.Run("without placeholders the excerpt is kept", func(t *testing.T) {
+		_, err := Load(write("c.yaml", "schema: v1\nrouter:\n  asn: notanumber\n"))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), ">  3 |   asn: notanumber")
+	})
+}
+
 func TestLoad_NonexistentFile(t *testing.T) {
 	_, err := Load("/nonexistent/path/config.yaml")
 	require.Error(t, err)

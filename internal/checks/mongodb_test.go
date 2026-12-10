@@ -275,6 +275,26 @@ func TestMongoHelloDetails(t *testing.T) {
 	}
 }
 
+func TestMongoHelloDetails_ClipsServerStrings(t *testing.T) {
+	long := strings.Repeat("é", 500) // 2 bytes each
+	d := (&mongoHello{IsWritablePrimary: true, SetName: long, Primary: long}).details()
+	assert.Equal(t, strings.Repeat("é", 64)+"...", d.ReplicaSet)
+	assert.Equal(t, d.ReplicaSet, d.Primary)
+	assert.Equal(t, "primary", d.State)
+
+	exact := strings.Repeat("a", 128)
+	assert.Equal(t, exact, mongoClip(exact))
+	assert.Equal(t, exact+"...", mongoClip(exact+"b"))
+	assert.Equal(t, strings.Repeat("a", 127)+"...", mongoClip(strings.Repeat("a", 127)+"é"))
+
+	// The comparison with replica_set uses the full name, the message the clipped one.
+	host, port := startFakeMongo(t, fakeMongo{hello: bson.D{{Key: "isWritablePrimary", Value: true}, {Key: "setName", Value: exact + "-tail"}}}, nil)
+	r := runMongoCheck(t, config.MongoDBCheckConfig{Host: host, Port: port, ReplicaSet: exact})
+	assert.False(t, r.Success)
+	assert.Contains(t, r.Detail, `replica set is "`+exact+`...", want`)
+	assert.Less(t, len(r.Detail), 450)
+}
+
 func TestMongoDBChecker_ReplicaSet(t *testing.T) {
 	host, port := startFakeMongo(t, fakeMongo{hello: mongoPrimary}, nil)
 

@@ -61,6 +61,16 @@ func Validate(cfg *Config) []error {
 	if cfg.API.Listen == "" {
 		add("api.listen", "required")
 	}
+	if ba := cfg.API.BasicAuth; ba != nil {
+		if ba.Username == "" {
+			add("api.basic_auth.username", "required")
+		} else if strings.Contains(ba.Username, ":") {
+			add("api.basic_auth.username", "must not contain ':'")
+		}
+		if ba.Password == "" {
+			add("api.basic_auth.password", "required")
+		}
+	}
 	for _, tmo := range []struct {
 		path string
 		d    *Duration

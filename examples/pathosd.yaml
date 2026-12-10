@@ -13,6 +13,10 @@ router:
 
 api:
   listen: 127.0.0.1:59179
+  # Require HTTP Basic credentials for the POST endpoints (reload, ad-hoc check).
+  # basic_auth:
+  #   username: ops
+  #   password: change-me        # better: an env placeholder, see docs/configuration.md
   # Server timeouts (0 disables). write_timeout must exceed the longest check.timeout.
   # read_header_timeout: 10s
   # read_timeout: 30s

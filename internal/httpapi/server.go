@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"embed"
 	"encoding/json"
 	"html/template"
@@ -100,9 +102,12 @@ func NewServer(deps ServerDeps) *http.Server {
 	mux.HandleFunc("GET /readyz", handleReadyz(deps.BGP, deps.Config))
 	mux.HandleFunc("GET /status", handleStatus(deps))
 	mux.Handle("GET /metrics", promhttp.HandlerFor(deps.Metrics.Registry, promhttp.HandlerOpts{}))
-	mux.HandleFunc("POST /api/v1/vips/{name}/check", handleTriggerCheck(deps.Policy, deps.schedulers))
-	mux.HandleFunc("POST /api/v1/reload", handleReload(deps.Reloader))
 	api := deps.Config.API
+	// Only the endpoints that act on the daemon ask for credentials; probes
+	// and scrapers keep reading without them.
+	protect := basicAuth(api.BasicAuth)
+	mux.Handle("POST /api/v1/vips/{name}/check", protect(handleTriggerCheck(deps.Policy, deps.schedulers)))
+	mux.Handle("POST /api/v1/reload", protect(handleReload(deps.Reloader)))
 	return &http.Server{
 		Addr:              api.Listen,
 		Handler:           otelhttp.NewHandler(mux, "pathosd.http"),
@@ -110,6 +115,34 @@ func NewServer(deps ServerDeps) *http.Server {
 		ReadTimeout:       durationOr(api.ReadTimeout, 30*time.Second),
 		WriteTimeout:      durationOr(api.WriteTimeout, 60*time.Second),
 		IdleTimeout:       durationOr(api.IdleTimeout, 120*time.Second),
+	}
+}
+
+// basicAuth returns a middleware that requires the configured HTTP Basic
+// credentials, or passes everything through when none are configured.
+func basicAuth(cfg *config.APIBasicAuthConfig) func(http.HandlerFunc) http.Handler {
+	if cfg == nil {
+		return func(next http.HandlerFunc) http.Handler { return next }
+	}
+	// Compare digests so the comparison time depends on neither the length
+	// nor the content of the configured credentials.
+	wantUser := sha256.Sum256([]byte(cfg.Username))
+	wantPass := sha256.Sum256([]byte(cfg.Password))
+	return func(next http.HandlerFunc) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			user, pass, ok := r.BasicAuth()
+			gotUser := sha256.Sum256([]byte(user))
+			gotPass := sha256.Sum256([]byte(pass))
+			userOK := subtle.ConstantTimeCompare(gotUser[:], wantUser[:])
+			passOK := subtle.ConstantTimeCompare(gotPass[:], wantPass[:])
+			if !ok || userOK&passOK != 1 {
+				slog.Warn("API request rejected: missing or wrong credentials", "path", r.URL.Path, "remote", r.RemoteAddr)
+				w.Header().Set("WWW-Authenticate", `Basic realm="pathosd", charset="UTF-8"`)
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			next(w, r)
+		})
 	}
 }
 

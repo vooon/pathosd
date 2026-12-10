@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vooon/pathosd/internal/config"
 	"github.com/vooon/pathosd/internal/model"
 )
 
@@ -36,7 +37,7 @@ func (c *ReloadCmd) run(out io.Writer) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), c.Timeout)
 	defer cancel()
-	res, err := postReload(ctx, addr)
+	res, err := postReload(ctx, addr, apiBasicAuth(c.Config))
 	if err != nil {
 		return &exitCodeError{code: exitUnhealthy, msg: "reload not applied: " + err.Error()}
 	}
@@ -48,12 +49,29 @@ func (c *ReloadCmd) run(out io.Writer) error {
 	return nil
 }
 
-func postReload(ctx context.Context, addr string) (*model.ReloadStatus, error) {
+// apiBasicAuth returns api.basic_auth of the config file, nil when there is
+// none or the file cannot be loaded (the daemon then answers 401 if it
+// needs credentials).
+func apiBasicAuth(configPath string) *config.APIBasicAuthConfig {
+	if configPath == "" {
+		return nil
+	}
+	cfg, err := config.Load(configPath)
+	if err != nil {
+		return nil
+	}
+	return cfg.API.BasicAuth
+}
+
+func postReload(ctx context.Context, addr string, auth *config.APIBasicAuthConfig) (*model.ReloadStatus, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+addr+"/api/v1/reload", nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "pathosd-reload")
+	if auth != nil {
+		req.SetBasicAuth(auth.Username, auth.Password)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
@@ -64,6 +82,9 @@ func postReload(ctx context.Context, addr string) (*model.ReloadStatus, error) {
 		return nil, fmt.Errorf("reading response: %w", err)
 	}
 	var res model.ReloadStatus
+	if resp.StatusCode == http.StatusUnauthorized {
+		return nil, fmt.Errorf("POST /api/v1/reload: HTTP 401: the daemon requires api.basic_auth credentials; pass --config with the file it runs")
+	}
 	if err := json.Unmarshal(body, &res); err != nil || res.Outcome == "" {
 		return nil, fmt.Errorf("POST /api/v1/reload: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(bytes.ToValidUTF8(body, nil))))
 	}

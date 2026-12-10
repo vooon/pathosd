@@ -183,6 +183,19 @@ func TestValidate_API(t *testing.T) {
 		cfg.API.Listen = ""
 		assertErrorContains(t, Validate(cfg), "api.listen")
 	})
+	t.Run("basic_auth", func(t *testing.T) {
+		cfg := validConfig()
+		cfg.API.BasicAuth = &APIBasicAuthConfig{Username: "ops", Password: "p"}
+		assert.Empty(t, Validate(cfg))
+
+		cfg.API.BasicAuth = &APIBasicAuthConfig{}
+		errs := Validate(cfg)
+		assertErrorContains(t, errs, "api.basic_auth.username: required")
+		assertErrorContains(t, errs, "api.basic_auth.password: required")
+
+		cfg.API.BasicAuth = &APIBasicAuthConfig{Username: "a:b", Password: "p"}
+		assertErrorContains(t, Validate(cfg), "api.basic_auth.username: must not contain ':'")
+	})
 }
 
 func TestValidate_Logging(t *testing.T) {

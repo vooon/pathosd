@@ -207,7 +207,7 @@ type RouterConfig struct {
 // APIConfig configures the HTTP API server.
 type APIConfig struct {
 	// Listen address for the HTTP API (e.g. ":59179" or "127.0.0.1:59179"). Default: :59179.
-	// The API has no authentication; prefer a loopback or host-local address.
+	// Read endpoints have no authentication; prefer a loopback or host-local address.
 	Listen string `yaml:"listen" json:"listen" toml:"listen" jsonschema:"required"`
 	// Maximum time to read a request's headers. 0 disables. Default: 10s.
 	ReadHeaderTimeout *Duration `yaml:"read_header_timeout" json:"read_header_timeout" toml:"read_header_timeout" jsonschema:"default=10s"`
@@ -218,6 +218,19 @@ type APIConfig struct {
 	WriteTimeout *Duration `yaml:"write_timeout" json:"write_timeout" toml:"write_timeout" jsonschema:"default=60s"`
 	// Maximum time an idle keep-alive connection stays open. 0 disables. Default: 120s.
 	IdleTimeout *Duration `yaml:"idle_timeout" json:"idle_timeout" toml:"idle_timeout" jsonschema:"default=120s"`
+	// HTTP Basic credentials required for the endpoints that act on the daemon
+	// (POST /api/v1/reload and POST /api/v1/vips/{name}/check). The read
+	// endpoints (/healthz, /readyz, /status, /metrics) stay open for probes
+	// and scrapers. Omit to leave every endpoint open.
+	BasicAuth *APIBasicAuthConfig `yaml:"basic_auth,omitempty" json:"basic_auth,omitempty" toml:"basic_auth,omitempty"`
+}
+
+// APIBasicAuthConfig holds the HTTP Basic credentials of the API.
+type APIBasicAuthConfig struct {
+	// User name. Required.
+	Username string `yaml:"username" json:"username" toml:"username" jsonschema:"required"`
+	// Password; use an environment placeholder (%{PATHOSD_API_PASSWORD}) rather than a literal. Required.
+	Password string `yaml:"password" json:"password" toml:"password" jsonschema:"required"`
 }
 
 // LoggingConfig controls structured logging output.

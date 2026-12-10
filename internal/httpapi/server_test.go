@@ -365,3 +365,44 @@ func TestNewServer_Landing_MultiCheck(t *testing.T) {
 	assert.Contains(t, body, `class="tag tag-healthy">healthy</span> a`)
 	assert.Contains(t, body, `class="tag tag-unknown">unknown</span> b`, "never-healthy check stays unknown until a transition")
 }
+
+func TestNewServer_BasicAuth(t *testing.T) {
+	checker := &mockChecker{}
+	checker.On("Check", mock.Anything).Return(checks.Result{Success: true, Detail: "ok"}).Once()
+	srv := newTestServerWith(t, checker, func(d *ServerDeps) {
+		d.Config.API.BasicAuth = &config.APIBasicAuthConfig{Username: "ops", Password: "s3cret"}
+	})
+	do := func(method, path, user, pass string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		if user != "" {
+			req.SetBasicAuth(user, pass)
+		}
+		rr := httptest.NewRecorder()
+		srv.Handler.ServeHTTP(rr, req)
+		return rr
+	}
+
+	for _, path := range []string{"/api/v1/vips/vip-1/check", "/api/v1/reload"} {
+		for name, cred := range map[string][2]string{
+			"no credentials": {"", ""},
+			"wrong password": {"ops", "nope"},
+			"wrong user":     {"root", "s3cret"},
+			"empty password": {"ops", ""},
+		} {
+			rr := do(http.MethodPost, path, cred[0], cred[1])
+			assert.Equal(t, http.StatusUnauthorized, rr.Code, "%s %s", path, name)
+			assert.Contains(t, rr.Header().Get("WWW-Authenticate"), `Basic realm="pathosd"`)
+			assert.NotContains(t, rr.Body.String(), "s3cret")
+		}
+	}
+	checker.AssertNotCalled(t, "Check", mock.Anything)
+
+	rr := do(http.MethodPost, "/api/v1/vips/vip-1/check", "ops", "s3cret")
+	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+	checker.AssertExpectations(t)
+
+	// Probes and scrapers keep working without credentials.
+	for _, path := range []string{"/healthz", "/status", "/metrics", "/"} {
+		assert.Equal(t, http.StatusOK, do(http.MethodGet, path, "", "").Code, path)
+	}
+}

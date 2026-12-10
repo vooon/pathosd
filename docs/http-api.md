@@ -28,7 +28,19 @@
 
 ## Security
 
-The HTTP API has no authentication. Bind it to a loopback or host-local address (`api.listen`; the examples use `127.0.0.1:59179`, the built-in default `:59179` listens on every interface) and let Prometheus scrape it from there. If it must be reachable from other hosts, front it with a reverse proxy or a firewall rule.
+The read endpoints have no authentication, and by default neither have the two `POST` endpoints. Set `api.basic_auth` to require HTTP Basic credentials for `POST /api/v1/reload` and `POST /api/v1/vips/{name}/check`:
+
+```yaml
+api:
+  listen: 127.0.0.1:59179
+  basic_auth:
+    username: ops
+    password: "%{PATHOSD_API_PASSWORD}"
+```
+
+`/healthz`, `/readyz`, `/status`, `/metrics` and the landing page stay open, so probes and Prometheus need no credentials. `pathosd reload` reads the credentials from the config file it is given (`--config` or `PATHOSD_CONFIG`). Basic credentials travel unencrypted: the API speaks plain HTTP, so this guards against other local users and stray requests, not against someone who can read the traffic. Changing `api.basic_auth` needs a restart, like the rest of `api`.
+
+Bind it to a loopback or host-local address (`api.listen`; the examples use `127.0.0.1:59179`, the built-in default `:59179` listens on every interface) and let Prometheus scrape it from there. If it must be reachable from other hosts, front it with a reverse proxy or a firewall rule.
 
 What an unauthenticated client can do:
 

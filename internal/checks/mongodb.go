@@ -10,6 +10,7 @@ import (
 	"os"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -18,6 +19,22 @@ import (
 	"github.com/vooon/pathosd/internal/config"
 	"github.com/vooon/pathosd/internal/model"
 )
+
+// mongoMaxNameLen caps strings taken from the server's reply before they
+// reach details, logs and /status; a healthy server stays far below it.
+const mongoMaxNameLen = 128
+
+// mongoClip cuts s to mongoMaxNameLen bytes without splitting a rune.
+func mongoClip(s string) string {
+	if len(s) <= mongoMaxNameLen {
+		return s
+	}
+	cut := mongoMaxNameLen
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + "..."
+}
 
 // mongoCommandNotFound is the server error code for an unknown command;
 // servers older than 4.4.2 answer "hello" with it.
@@ -115,8 +132,8 @@ type mongoHello struct {
 func (h *mongoHello) details() *model.MongoDBDetails {
 	d := &model.MongoDBDetails{
 		Writable:   h.IsWritablePrimary || h.IsMaster,
-		ReplicaSet: h.SetName,
-		Primary:    h.Primary,
+		ReplicaSet: mongoClip(h.SetName),
+		Primary:    mongoClip(h.Primary),
 	}
 	switch {
 	case d.Writable && h.Msg == "isdbgrid":
@@ -183,7 +200,7 @@ func (c *MongoDBChecker) Check(ctx context.Context) Result {
 		err := fmt.Errorf("node is %s, want %s", details.State, mongoWant(c.cfg.NodeState))
 		return fail(err, err.Error())
 	}
-	if c.cfg.ReplicaSet != "" && details.ReplicaSet != c.cfg.ReplicaSet {
+	if c.cfg.ReplicaSet != "" && hello.SetName != c.cfg.ReplicaSet {
 		err := fmt.Errorf("replica set is %q, want %q", details.ReplicaSet, c.cfg.ReplicaSet)
 		return fail(err, err.Error())
 	}

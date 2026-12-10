@@ -160,5 +160,6 @@ vips:
 - An unreachable node is reported only when `timeout` expires (`server selection error: context deadline exceeded`); the cause is the `Last error:` at the end of the detail. Keep `timeout` short on local checks.
 - `node is other` means the member answers but is neither primary nor secondary; see `rs.status()` on the node.
 - A `mongos` reports itself writable whether or not the shards behind it have primaries; this check covers the router process, not the cluster.
+- The replica set name and primary address in details are cut to 128 bytes.
 - `auth_source` is where the user is defined, usually `admin`, not the application database.
 - Mutual TLS (client certificates) and mechanisms other than SCRAM are not supported.

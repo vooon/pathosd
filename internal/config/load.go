@@ -65,6 +65,10 @@ func loadBytes(data []byte, path string) (*Config, error) {
 	return cfg, nil
 }
 
+// hiddenKeyPrefix marks YAML keys the strict decoder ignores at any level,
+// e.g. ".common_check: &check {...}" holding an anchor for later use.
+const hiddenKeyPrefix = "."
+
 // Parse decodes raw bytes into Config using the specified format. Does not apply defaults or validate.
 func Parse(data []byte, format string) (*Config, error) {
 	return parse(data, format, true)
@@ -75,7 +79,11 @@ func parse(data []byte, format string, quoteSource bool) (*Config, error) {
 
 	switch format {
 	case "yaml":
-		if err := yaml.Unmarshal(data, &cfg); err != nil {
+		// Unknown keys are errors, so a typo cannot silently fall back to
+		// a default. Keys starting with "." are skipped: they hold blocks
+		// that exist only to be referenced through anchors.
+		err := yaml.UnmarshalWithOptions(data, &cfg, yaml.DisallowUnknownField(), yaml.AllowFieldPrefixes(hiddenKeyPrefix))
+		if err != nil {
 			if !quoteSource {
 				// Position and message only, no source lines.
 				return nil, fmt.Errorf("YAML parse error: %s", yaml.FormatError(err, false, false))
@@ -83,8 +91,16 @@ func parse(data []byte, format string, quoteSource bool) (*Config, error) {
 			return nil, fmt.Errorf("YAML parse error: %w", err)
 		}
 	case "toml":
-		if err := toml.Unmarshal(data, &cfg); err != nil {
+		md, err := toml.Decode(string(data), &cfg)
+		if err != nil {
 			return nil, fmt.Errorf("TOML parse error: %w", err)
+		}
+		if undecoded := md.Undecoded(); len(undecoded) > 0 {
+			keys := make([]string, len(undecoded))
+			for i, k := range undecoded {
+				keys[i] = k.String()
+			}
+			return nil, fmt.Errorf("TOML parse error: unknown key(s): %s", strings.Join(keys, ", "))
 		}
 	default:
 		return nil, fmt.Errorf("unsupported config format %q (use .yaml, .yml, .json, or .toml)", format)

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -387,4 +388,95 @@ func TestParse_SingleCheckDefaultsPolicy(t *testing.T) {
 	assert.Equal(t, ChecksPolicyAll, cfg.VIPs[0].EffectiveChecksPolicy())
 	require.Len(t, cfg.VIPs[0].CheckList(), 1)
 	assert.Equal(t, "http", cfg.VIPs[0].CheckList()[0].EffectiveName())
+}
+
+func TestParse_UnknownKeysAreRejected(t *testing.T) {
+	for name, tc := range map[string]struct{ old, new, want string }{
+		"top level":       {"api:\n", "apii: {}\napi:\n", `unknown field "apii"`},
+		"nested struct":   {"  router_id: 10.0.0.1\n", "  router_id: 10.0.0.1\n  router_idd: 10.0.0.2\n", `unknown field "router_idd"`},
+		"vip policy typo": {"      fail_action: withdraw\n", "      fail_actoin: withdraw\n", `unknown field "fail_actoin"`},
+		"check sub-block": {"        method: GET\n", "        method: GET\n        tls_insecur: true\n", `unknown field "tls_insecur"`},
+		"neighbor":        {"      peer_asn: 65000\n", "      peer_asn: 65000\n      auth_pasword: x\n", `unknown field "auth_pasword"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.Contains(t, minimalYAML, tc.old)
+			_, err := Parse([]byte(strings.Replace(minimalYAML, tc.old, tc.new, 1)), "yaml")
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.want)
+		})
+	}
+
+	_, err := Parse([]byte(minimalYAML), "yaml")
+	require.NoError(t, err)
+}
+
+func TestParse_HiddenKeysHoldAnchors(t *testing.T) {
+	const doc = `
+schema: v1
+.check: &check
+  type: http
+  interval: 2s
+  timeout: 1s
+  http:
+    url: /healthz
+.policy: &policy {fail_action: withdraw}
+.notes: {anything: [goes, here]}
+router:
+  asn: 65001
+  router_id: 10.0.0.1
+  .comment: hidden keys work at any level
+api:
+  listen: ":8080"
+bgp:
+  neighbors:
+    - name: spine-1
+      address: 10.0.0.254
+      peer_asn: 65000
+vips:
+  - name: web
+    prefix: 10.10.1.1/32
+    check: *check
+    policy: *policy
+  - name: api
+    prefix: 10.10.1.2/32
+    check:
+      <<: *check
+      rise: 3
+    policy: *policy
+`
+	cfg, err := Parse([]byte(doc), "yaml")
+	require.NoError(t, err)
+	require.Len(t, cfg.VIPs, 2)
+	assert.Equal(t, "/healthz", cfg.VIPs[0].Check.HTTP.URL)
+	assert.Equal(t, 2*time.Second, cfg.VIPs[1].Check.Interval.Duration, "merged from the anchor")
+	assert.Equal(t, 3, *cfg.VIPs[1].Check.Rise)
+	assert.Equal(t, "withdraw", cfg.VIPs[1].Policy.FailAction)
+
+	ApplyDefaults(cfg)
+	assert.Empty(t, Validate(cfg))
+
+	// A typo inside a hidden block still surfaces where the block is used.
+	_, err = Parse([]byte(strings.Replace(doc, "  interval: 2s\n", "  intervall: 2s\n", 1)), "yaml")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `unknown field "intervall"`)
+}
+
+func TestParse_TOMLUnknownKeysAreRejected(t *testing.T) {
+	const doc = `
+schema = "v1"
+[router]
+asn = 65001
+router_id = "10.0.0.1"
+router_idd = "10.0.0.2"
+[api]
+listen = ":8080"
+[bogus]
+x = 1
+`
+	_, err := Parse([]byte(doc), "toml")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "unknown key(s): router.router_idd, bogus, bogus.x")
+
+	_, err = Parse([]byte(strings.Replace(strings.Replace(doc, "router_idd = \"10.0.0.2\"\n", "", 1), "[bogus]\nx = 1\n", "", 1)), "toml")
+	require.NoError(t, err)
 }

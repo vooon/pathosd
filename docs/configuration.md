@@ -43,6 +43,45 @@ bgp:
 - Because the value is pasted into the file text, put the placeholder in quotes (`"%{VAR}"`) for strings: an unquoted value containing ` #`, `: ` or a newline is read as YAML syntax, not as part of the value.
 - When a file with placeholders fails to parse, the error gives the position and reason but does not quote the surrounding lines, since they may hold expanded secrets. Run `pathosd validate` on a copy without the placeholders to see the excerpt.
 
+## Unknown keys and shared blocks
+
+Keys the config does not define are errors, in YAML and in TOML: `fail_actoin: withdraw` stops the daemon (or rejects the reload) with `unknown field "fail_actoin"` instead of silently leaving the default in place.
+
+The one exception, YAML only: a key starting with `.` is ignored at any level. Use it for blocks that exist only to be referenced through anchors:
+
+```yaml
+schema: v1
+.check: &check
+  type: http
+  interval: 2s
+  timeout: 1s
+  http:
+    url: /healthz
+.policy: &policy
+  fail_action: withdraw
+router:
+  asn: 65001
+  router_id: 192.0.2.1
+bgp:
+  neighbors:
+    - name: tor1
+      address: 192.0.2.254
+      peer_asn: 65000
+vips:
+  - name: web
+    prefix: 10.10.1.1/32
+    check: *check
+    policy: *policy
+  - name: api
+    prefix: 10.10.1.2/32
+    check:
+      <<: *check
+      rise: 3
+    policy: *policy
+```
+
+A typo inside such a block is still reported, at the place where the block is used.
+
 ## Key config rules
 
 - `check.timeout` must be strictly less than `check.interval` (defaults: `interval: 1s`, `timeout: 100ms`)

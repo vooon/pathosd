@@ -213,6 +213,9 @@ func (r *Reloader) reloadLocked(ctx context.Context) model.ReloadStatus {
 		r.fileChanged = true
 		return res
 	}
+	for _, w := range config.Warnings(cfg) {
+		slog.Warn("config: " + w)
+	}
 
 	// Diff against what governs the routes now: a VIP still waiting for
 	// its shadow verdict is governed by its previous definition.

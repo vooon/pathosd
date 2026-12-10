@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/vooon/pathosd/internal/config"
 )
@@ -16,7 +17,9 @@ func (v *ValidateCmd) Run() error {
 		return fmt.Errorf("validation failed: %w", err)
 	}
 
-	_ = cfg
+	for _, w := range config.Warnings(cfg) {
+		fmt.Fprintln(os.Stderr, "warning: "+w)
+	}
 	fmt.Println("configuration is valid")
 	return nil
 }

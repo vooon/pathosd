@@ -214,10 +214,13 @@ func raiseCapabilities(logger *slog.Logger) {
 
 func ensureLoggerInitialized(_ *slog.Logger) {}
 
-func registerProcessLifecycle(lc fx.Lifecycle) {
+func registerProcessLifecycle(lc fx.Lifecycle, cfg *config.Config) {
 	lc.Append(fx.Hook{
 		OnStart: func(ctx context.Context) error {
 			slog.Info("starting pathosd", "version", version.Version, "revision", version.GetRevision())
+			for _, w := range config.Warnings(cfg) {
+				slog.Warn("config: " + w)
+			}
 			return nil
 		},
 		OnStop: func(ctx context.Context) error {

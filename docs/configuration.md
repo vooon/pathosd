@@ -86,6 +86,7 @@ A typo inside such a block is still reported, at the place where the block is us
 
 - `check.timeout` must be strictly less than `check.interval` (defaults: `interval: 1s`, `timeout: 100ms`)
 - `rise` and `fall` must be ≥ 1 (defaults: `rise: 1`, `fall: 3`)
+- A VIP `prefix` with host bits set (`10.1.1.5/28`) is accepted and announced as the masked network (`10.1.1.0/28`); pathosd logs a warning at startup and on reload, and `pathosd validate` prints it, because that is also what a mistyped mask looks like
 - Exactly one of `check` or `checks` per VIP; check names must be unique within the VIP (two checks of the same type need explicit names) and `checks_policy` must compile against them
 - Each VIP name and prefix must be unique
 - At least one neighbor and one VIP are required

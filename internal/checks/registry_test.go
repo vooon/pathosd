@@ -51,6 +51,41 @@ func TestRegistry_StartStopAndListing(t *testing.T) {
 	assert.Equal(t, n, a.ConsecutiveOK(), "stopped scheduler must not run")
 }
 
+func TestRegistry_RemoveVIPWithSeveralChecks(t *testing.T) {
+	r := NewRegistry()
+	scheds := []*Scheduler{
+		namedScheduler("web", "http", &fakeChecker{results: []Result{successResult()}}),
+		namedScheduler("web", "tcp", &fakeChecker{results: []Result{successResult()}}),
+		namedScheduler("web", "dns", &fakeChecker{results: []Result{successResult()}}),
+	}
+	other := namedScheduler("dns", "dns", &fakeChecker{results: []Result{successResult()}})
+	for _, s := range scheds {
+		r.Add(s)
+	}
+	r.Add(other)
+	r.Start()
+	waitFor(t, func() bool { return scheds[0].ConsecutiveOK() > 0 && scheds[2].ConsecutiveOK() > 0 })
+
+	r.RemoveVIP("web")
+	assert.Equal(t, map[string][]*Scheduler{"dns": {other}}, r.Schedulers())
+	for _, s := range scheds {
+		n := s.ConsecutiveOK()
+		time.Sleep(5 * time.Millisecond)
+		assert.Equal(t, n, s.ConsecutiveOK(), "removed scheduler must not run")
+	}
+	r.RemoveVIP("web") // unknown VIP is a no-op
+
+	// The schedulers can be listed again (a failed withdraw puts them back).
+	for _, s := range scheds {
+		r.Add(s)
+	}
+	assert.Equal(t, scheds, r.Schedulers()["web"])
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	require.NoError(t, r.Stop(ctx))
+}
+
 func TestRegistry_ShadowAndPromote(t *testing.T) {
 	r := NewRegistry()
 	old := namedScheduler("web", "http", &fakeChecker{results: []Result{successResult()}})

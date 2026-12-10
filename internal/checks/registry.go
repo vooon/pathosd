@@ -102,13 +102,20 @@ func (r *Registry) Remove(s *Scheduler) {
 	stopRunning(run)
 }
 
-// RemoveVIP stops every visible scheduler of a VIP.
+// RemoveVIP stops every visible scheduler of a VIP and waits for their
+// goroutines.
 func (r *Registry) RemoveVIP(vip string) {
 	r.mu.Lock()
 	list := r.visible[vip]
-	r.mu.Unlock()
+	delete(r.visible, vip)
+	runs := make([]*runningScheduler, 0, len(list))
 	for _, s := range list {
-		r.Remove(s)
+		runs = append(runs, r.running[s])
+		delete(r.running, s)
+	}
+	r.mu.Unlock()
+	for _, run := range runs {
+		stopRunning(run)
 	}
 }
 

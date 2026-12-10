@@ -176,11 +176,18 @@ func (r *Reloader) Config() *config.Config {
 // Reload reads the file and applies the difference to the running daemon.
 // It is safe to call concurrently; attempts are serialized.
 func (r *Reloader) Reload(ctx context.Context) model.ReloadStatus {
+	res := r.reloadAndRecord(ctx)
+	r.onChange()
+	return res
+}
+
+// reloadAndRecord holds the lock with defer so a panic below (recovered by
+// net/http for an API-triggered reload) cannot leave it locked.
+func (r *Reloader) reloadAndRecord(ctx context.Context) model.ReloadStatus {
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	res := r.reloadLocked(ctx)
 	r.recordLocked(&res)
-	r.mu.Unlock()
-	r.onChange()
 	return res
 }
 

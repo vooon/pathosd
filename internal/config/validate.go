@@ -2,7 +2,6 @@ package config
 
 import (
 	"fmt"
-	"github.com/itchyny/gojq"
 	"net"
 	"net/netip"
 	"net/url"
@@ -613,7 +612,7 @@ func validateSQLCheck(prefix string, s *SQLCheckConfig, vipPrefix string) []erro
 			names[name] = i
 		}
 		if q.ResultJQ != "" {
-			if _, err := gojq.Parse(q.ResultJQ); err != nil {
+			if _, err := CompileJQ(q.ResultJQ); err != nil {
 				add(qp+".result_jq", fmt.Sprintf("invalid jq expression: %v", err))
 			}
 		}
@@ -660,6 +659,11 @@ func validateHTTPCheck(prefix string, h *HTTPCheckConfig, vipPrefix string) []er
 	if h.ResponseRegex != "" {
 		if _, err := regexp.Compile(h.ResponseRegex); err != nil {
 			add(prefix+".response_regex", fmt.Sprintf("invalid regex: %v", err))
+		}
+	}
+	if h.ResponseJQ != "" {
+		if _, err := CompileJQ(h.ResponseJQ); err != nil {
+			add(prefix+".response_jq", fmt.Sprintf("invalid jq expression: %v", err))
 		}
 	}
 

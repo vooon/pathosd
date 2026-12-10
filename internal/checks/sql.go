@@ -40,7 +40,7 @@ type SQLChecker struct {
 type sqlQuery struct {
 	name string
 	sql  string
-	jq   *gojq.Query
+	jq   *gojq.Code
 }
 
 // sqlMaxRowsDefault bounds the rows fetched per query when max_rows is unset.
@@ -69,7 +69,7 @@ func newSQLChecker(cfg *config.SQLCheckConfig, db *sql.DB) (*SQLChecker, error) 
 	for i, q := range queries {
 		cq := sqlQuery{name: q.EffectiveName(i), sql: q.SQL}
 		if q.ResultJQ != "" {
-			parsed, err := gojq.Parse(q.ResultJQ)
+			parsed, err := config.CompileJQ(q.ResultJQ)
 			if err != nil {
 				return nil, fmt.Errorf("query %s: invalid result_jq: %w", cq.name, err)
 			}
@@ -336,7 +336,7 @@ func normalizeSQLString(s string, numeric bool) any {
 }
 
 // evalJQ runs the compiled expression against rows and requires `true`.
-func evalJQ(ctx context.Context, q *gojq.Query, rows []map[string]any) error {
+func evalJQ(ctx context.Context, q *gojq.Code, rows []map[string]any) error {
 	input := make([]any, len(rows))
 	for i, r := range rows {
 		input[i] = r

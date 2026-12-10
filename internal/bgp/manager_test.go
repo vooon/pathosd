@@ -947,18 +947,30 @@ func TestManagerIntegrationReceivedRoutesAreNotImportedOrReadvertised(t *testing
 	require.NoError(t, left.AnnounceVIP(context.Background(), foreign, model.RouteAttrs{}))
 	require.NoError(t, middle.AnnounceVIP(context.Background(), own, model.RouteAttrs{}))
 
-	// middle's own VIP is originated to both peers.
-	require.Eventually(t, func() bool {
-		return len(listAdjOutPaths(t, middle, "127.0.0.11", own)) > 0 && len(listAdjOutPaths(t, middle, "127.0.0.13", own)) > 0
-	}, 8*time.Second, 100*time.Millisecond)
-	// left has sent its route to middle by now (same session, earlier update).
-	require.Eventually(t, func() bool {
-		return len(listAdjOutPaths(t, left, "127.0.0.12", foreign)) > 0
-	}, 8*time.Second, 100*time.Millisecond)
+	// Poll on the test goroutine: testify's Eventually and Never run the
+	// condition on their own goroutine, which can still be inside ListPath
+	// when the test returns and the servers stop.
+	waitUntil := func(what string, cond func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(8 * time.Second)
+		for !cond() {
+			if time.Now().After(deadline) {
+				t.Fatalf("timed out waiting for %s", what)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
 
-	assert.Never(t, func() bool {
-		return len(listGlobalPaths(t, middle, foreign)) > 0 ||
-			len(listAdjOutPaths(t, middle, "127.0.0.13", foreign)) > 0
-	}, time.Second, 100*time.Millisecond, "a received route must not be imported or re-advertised")
+	waitUntil("middle to originate its own VIP to both peers", func() bool {
+		return len(listAdjOutPaths(t, middle, "127.0.0.11", own)) > 0 && len(listAdjOutPaths(t, middle, "127.0.0.13", own)) > 0
+	})
+	waitUntil("left to send its route to middle", func() bool {
+		return len(listAdjOutPaths(t, left, "127.0.0.12", foreign)) > 0
+	})
+
+	for end := time.Now().Add(time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		require.Empty(t, listGlobalPaths(t, middle, foreign), "a received route must not be imported")
+		require.Empty(t, listAdjOutPaths(t, middle, "127.0.0.13", foreign), "a received route must not be re-advertised")
+	}
 	assert.Empty(t, listGlobalPaths(t, right, own), "right is a pathosd speaker too and imports nothing")
 }

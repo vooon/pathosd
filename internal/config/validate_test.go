@@ -434,6 +434,36 @@ func TestValidate_CheckCommon(t *testing.T) {
 		assertErrorContains(t, Validate(cfg), ".check.timeout")
 	})
 
+	t.Run("non-positive interval or timeout", func(t *testing.T) {
+		for _, tc := range []struct {
+			interval, timeout time.Duration
+			want              []string
+		}{
+			{0, -time.Second, []string{".check.interval: must be positive, got 0s", ".check.timeout: must be positive, got -1s"}},
+			{-time.Second, -2 * time.Second, []string{".check.interval: must be positive", ".check.timeout: must be positive"}},
+			{time.Second, 0, []string{".check.timeout: must be positive, got 0s"}},
+		} {
+			cfg := validConfig()
+			cfg.VIPs[0].Check.Interval = &Duration{Duration: tc.interval}
+			cfg.VIPs[0].Check.Timeout = &Duration{Duration: tc.timeout}
+			errs := Validate(cfg)
+			for _, w := range tc.want {
+				assertErrorContains(t, errs, w)
+			}
+			assert.Len(t, errs, len(tc.want), "%v", errs)
+		}
+	})
+
+	t.Run("non-positive ping timeout or interval", func(t *testing.T) {
+		cfg := validConfig()
+		cfg.VIPs[0].Check.Type = CheckTypePing
+		cfg.VIPs[0].Check.HTTP = nil
+		cfg.VIPs[0].Check.Ping = &PingCheckConfig{DstIP: "203.0.113.1", Count: 1, Timeout: &Duration{}, Interval: &Duration{Duration: -time.Millisecond}}
+		errs := Validate(cfg)
+		assertErrorContains(t, errs, ".ping.timeout: must be positive, got 0s")
+		assertErrorContains(t, errs, ".ping.interval: must be positive, got -1ms")
+	})
+
 	t.Run("timeout greater than interval", func(t *testing.T) {
 		cfg := validConfig()
 		cfg.VIPs[0].Check.Timeout = &Duration{Duration: 6 * time.Second}

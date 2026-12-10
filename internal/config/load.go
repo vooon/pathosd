@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -35,12 +36,15 @@ func LoadRaw(path string) (*Config, []byte, error) {
 func loadBytes(data []byte, path string) (*Config, error) {
 	var err error
 
-	data, err = expandEnvPlaceholders(data)
+	expanded, err := expandEnvPlaceholders(data)
 	if err != nil {
 		return nil, fmt.Errorf("expanding environment placeholders: %w", err)
 	}
 
-	cfg, err := Parse(data, detectFormat(path))
+	// A YAML error quotes the lines around it. Once placeholders are
+	// expanded those lines can hold secrets, and the error travels to the
+	// log, /status and the reload API, so the excerpt is dropped then.
+	cfg, err := parse(expanded, detectFormat(path), bytes.Equal(expanded, data))
 	if err != nil {
 		return nil, fmt.Errorf("parsing config %s: %w", path, err)
 	}
@@ -63,11 +67,19 @@ func loadBytes(data []byte, path string) (*Config, error) {
 
 // Parse decodes raw bytes into Config using the specified format. Does not apply defaults or validate.
 func Parse(data []byte, format string) (*Config, error) {
+	return parse(data, format, true)
+}
+
+func parse(data []byte, format string, quoteSource bool) (*Config, error) {
 	var cfg Config
 
 	switch format {
 	case "yaml":
 		if err := yaml.Unmarshal(data, &cfg); err != nil {
+			if !quoteSource {
+				// Position and message only, no source lines.
+				return nil, fmt.Errorf("YAML parse error: %s", yaml.FormatError(err, false, false))
+			}
 			return nil, fmt.Errorf("YAML parse error: %w", err)
 		}
 	case "toml":

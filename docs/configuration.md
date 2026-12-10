@@ -40,6 +40,8 @@ bgp:
 - `%%{VAR_NAME}`: escapes the pattern and keeps it as literal `%{VAR_NAME}`.
 - If any referenced variable is missing, startup fails with a clear error listing missing names.
 - Expansion runs on the raw file before parsing, so a placeholder inside a comment is expanded (and must resolve) too.
+- Because the value is pasted into the file text, put the placeholder in quotes (`"%{VAR}"`) for strings: an unquoted value containing ` #`, `: ` or a newline is read as YAML syntax, not as part of the value.
+- When a file with placeholders fails to parse, the error gives the position and reason but does not quote the surrounding lines, since they may hold expanded secrets. Run `pathosd validate` on a copy without the placeholders to see the excerpt.
 
 ## Key config rules
 

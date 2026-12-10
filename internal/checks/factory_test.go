@@ -51,6 +51,16 @@ func TestNewChecker(t *testing.T) {
 			wantType: "kafka",
 		},
 		{
+			name:     "mongodb",
+			cfg:      &config.CheckConfig{Type: "mongodb", MongoDB: &config.MongoDBCheckConfig{Host: "127.0.0.1", Port: 27017}},
+			wantType: "mongodb",
+		},
+		{
+			name:            "mongodb nil sub-config",
+			cfg:             &config.CheckConfig{Type: "mongodb"},
+			wantErrContains: "mongodb check config is nil",
+		},
+		{
 			name:            "kafka nil sub-config",
 			cfg:             &config.CheckConfig{Type: "kafka"},
 			wantErrContains: "kafka check config is nil",

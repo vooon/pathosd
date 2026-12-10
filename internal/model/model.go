@@ -256,10 +256,23 @@ type KafkaDetails struct {
 	PartitionsWithoutLeader int    `json:"partitions_without_leader,omitempty"`
 }
 
-func (*KafkaDetails) checkDetails()  {}
-func (*SQLDetails) checkDetails()    {}
-func (*ListenDetails) checkDetails() {}
-func (*PingDetails) checkDetails()   {}
-func (*HTTPDetails) checkDetails()   {}
-func (*DNSDetails) checkDetails()    {}
-func (*GRPCDetails) checkDetails()   {}
+// MongoDBDetails is reported by the mongodb checker.
+type MongoDBDetails struct {
+	// State is primary, secondary, standalone, mongos, arbiter or other
+	// (STARTUP, RECOVERING, ROLLBACK, removed from the set, ...).
+	State string `json:"state"`
+	// Writable is true when the node accepts writes.
+	Writable   bool   `json:"writable"`
+	ReplicaSet string `json:"replica_set,omitempty"`
+	// Primary is the address of the primary as this node sees it.
+	Primary string `json:"primary,omitempty"`
+}
+
+func (*MongoDBDetails) checkDetails() {}
+func (*KafkaDetails) checkDetails()   {}
+func (*SQLDetails) checkDetails()     {}
+func (*ListenDetails) checkDetails()  {}
+func (*PingDetails) checkDetails()    {}
+func (*HTTPDetails) checkDetails()    {}
+func (*DNSDetails) checkDetails()     {}
+func (*GRPCDetails) checkDetails()    {}

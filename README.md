@@ -1,6 +1,6 @@
 # pathosd
 
-Health-aware BGP VIP announcer. Runs local health checks (HTTP, HTTPS, DNS, ICMP ping, TCP, UDP, gRPC, SQL, Kafka, listening socket) with HAProxy-style rise/fall hysteresis, and announces or withdraws VIP routes over BGP based on service health.
+Health-aware BGP VIP announcer. Runs local health checks (HTTP, HTTPS, DNS, ICMP ping, TCP, UDP, gRPC, SQL, Kafka, MongoDB, listening socket) with HAProxy-style rise/fall hysteresis, and announces or withdraws VIP routes over BGP based on service health.
 
 ## Why pathosd?
 
@@ -21,7 +21,7 @@ High-availability services need a single, stable IP that fails over with the ser
 
 ## Features
 
-- **Health checks**: HTTP/HTTPS (TLS, custom headers, response codes/text/regex/JQ, forward proxy), DNS (A/AAAA/CNAME/etc.), ICMP ping (loss ratio), TCP, UDP, gRPC (standard Health Checking Protocol + arbitrary unary methods), SQL (MySQL/MariaDB and PostgreSQL, custom queries with jq conditions), Kafka (broker metadata with TLS/SASL, optional topic leadership), listening socket (no traffic sent)
+- **Health checks**: HTTP/HTTPS (TLS, custom headers, response codes/text/regex/JQ, forward proxy), DNS (A/AAAA/CNAME/etc.), ICMP ping (loss ratio), TCP, UDP, gRPC (standard Health Checking Protocol + arbitrary unary methods), SQL (MySQL/MariaDB and PostgreSQL, custom queries with jq conditions), Kafka (broker metadata with TLS/SASL, optional topic leadership), MongoDB (replica set state of one node: primary/secondary, with TLS and authentication), listening socket (no traffic sent)
 - **Rise/Fall hysteresis**: configurable consecutive success/failure thresholds before state transitions (HAProxy-style)
 - **Several checks per VIP**: each with its own interval/thresholds, combined with `all`, `any` or a boolean expression such as `web || (dns && ping)`
 - **Policy actions**: `withdraw` (remove route entirely) or `lower_priority` (AS-path prepend + communities), plus a `lower_priority_file` drain switch
@@ -86,7 +86,7 @@ The VIP starts withdrawn and is announced once the check has passed `rise` times
 | [Configuration](https://github.com/vooon/pathosd/blob/main/docs/configuration.md) | YAML/TOML, validation and JSON Schema, environment placeholders, config rules |
 | [CLI](https://github.com/vooon/pathosd/blob/main/docs/cli.md) | `run`, `validate`, `check`, `jq-test`, exit codes |
 | [Health checks](https://github.com/vooon/pathosd/blob/main/docs/health-checks.md) | rise/fall, how a result becomes a route change, several checks per VIP, reaction time, local address guard, running checks on demand |
-| [Check reference](https://github.com/vooon/pathosd/blob/main/docs/checks/README.md) | one guide per check type: `http`, `dns`, `ping`, `tcp`, `udp`, `grpc`, `listen`, `sql`, `kafka` |
+| [Check reference](https://github.com/vooon/pathosd/blob/main/docs/checks/README.md) | one guide per check type: `http`, `dns`, `ping`, `tcp`, `udp`, `grpc`, `listen`, `sql`, `kafka`, `mongodb` |
 | [Announce policy](https://github.com/vooon/pathosd/blob/main/docs/announce-policy.md) | `fail_action`, drain file, AS-path prepends and communities, standby ordering |
 | [BGP peering](https://github.com/vooon/pathosd/blob/main/docs/bgp-peering.md) | TCP MD5, OpenWrt/BIRD localhost peering, GoBGP CLI |
 | [HTTP API](https://github.com/vooon/pathosd/blob/main/docs/http-api.md) | endpoints, readiness vs liveness, security |

@@ -40,7 +40,7 @@ nfpms:
     description: |-
       Health-aware BGP VIP announcer.
       Announces VIPs via BGP (embedded GoBGP) based on configurable
-      health check results (HTTP, DNS, TCP, UDP, gRPC, SQL, Kafka, ICMP ping).
+      health check results (HTTP, DNS, TCP, UDP, gRPC, SQL, Kafka, MongoDB, ICMP ping).
     license: Apache 2.0
     formats:
       - deb

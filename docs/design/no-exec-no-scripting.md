@@ -34,7 +34,7 @@ The design bet is that health is a small number of questions with declarative an
 
 | Need | Mechanism |
 |------|-----------|
-| "does the service speak its protocol" | a typed probe: `http`, `dns`, `ping`, `tcp`, `udp`, `grpc`, `listen`, `sql`, `kafka` |
+| "does the service speak its protocol" | a typed probe: `http`, `dns`, `ping`, `tcp`, `udp`, `grpc`, `listen`, `sql`, `kafka`, `mongodb` |
 | "is this response what I expect" | a declarative condition on the payload: `response_codes`, `response_regex`, `response_jq` over JSON, `result_jq` over rows, `ok_codes` for gRPC, `topic`/`min_brokers` for Kafka |
 | "which combination of signals means healthy" | several checks per VIP with `checks_policy: all | any | <expression>`, compiled and type-checked at load |
 | "the operator wants it down" | `lower_priority_file` drains without touching the config; `fail_action` chooses withdraw versus pessimize |
@@ -43,4 +43,4 @@ The design bet is that health is a small number of questions with declarative an
 
 Each condition language is chosen for being total and inspectable: jq cannot open sockets, the policy expressions are boolean algebra over check names and are rejected at validation when a name is misspelled. Neither can hang, allocate without bound or reach outside the data it is given.
 
-When a real signal is missing, the answer is a new probe type in Go, with validation, typed details, metrics, documentation and an e2e scenario, the way `listen`, `sql` and `kafka` were added. That is more work than an `exec` line once, and far less work than operating `exec` lines forever.
+When a real signal is missing, the answer is a new probe type in Go, with validation, typed details, metrics, documentation and an e2e scenario, the way `listen`, `sql`, `kafka` and `mongodb` were added. That is more work than an `exec` line once, and far less work than operating `exec` lines forever.

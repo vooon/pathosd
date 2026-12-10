@@ -863,6 +863,60 @@ func TestValidate_ListenCheck(t *testing.T) {
 	})
 }
 
+func TestValidate_MongoDBCheck(t *testing.T) {
+	makeMongo := func() *Config {
+		cfg := validConfig()
+		cfg.VIPs[0].Check.Type = CheckTypeMongoDB
+		cfg.VIPs[0].Check.HTTP = nil
+		cfg.VIPs[0].Check.MongoDB = &MongoDBCheckConfig{Host: "203.0.113.1", Port: 27017, User: "u", Password: "p", AuthSource: "admin", NodeState: MongoDBNodeStatePrimary}
+		return cfg
+	}
+
+	t.Run("valid", func(t *testing.T) {
+		assert.Empty(t, Validate(makeMongo()))
+		cfg := makeMongo()
+		cfg.VIPs[0].Check.MongoDB = &MongoDBCheckConfig{Host: "203.0.113.1", Port: 27017}
+		assert.Empty(t, Validate(cfg))
+	})
+	t.Run("nil mongodb config", func(t *testing.T) {
+		cfg := makeMongo()
+		cfg.VIPs[0].Check.MongoDB = nil
+		assertErrorContains(t, Validate(cfg), ".mongodb: required")
+	})
+	t.Run("host required for wide prefix", func(t *testing.T) {
+		cfg := makeMongo()
+		cfg.VIPs[0].Prefix = "203.0.113.0/24"
+		cfg.VIPs[0].Check.MongoDB.Host = ""
+		assertErrorContains(t, Validate(cfg), ".mongodb.host")
+	})
+	t.Run("node_state", func(t *testing.T) {
+		cfg := makeMongo()
+		cfg.VIPs[0].Check.MongoDB.NodeState = "arbiter"
+		assertErrorContains(t, Validate(cfg), ".mongodb.node_state: must be any, primary or secondary")
+	})
+	t.Run("credentials", func(t *testing.T) {
+		cfg := makeMongo()
+		cfg.VIPs[0].Check.MongoDB.Password = ""
+		assertErrorContains(t, Validate(cfg), ".mongodb.password: required when user is set")
+		cfg.VIPs[0].Check.MongoDB = &MongoDBCheckConfig{Host: "203.0.113.1", Password: "p", AuthSource: "admin"}
+		errs := Validate(cfg)
+		assertErrorContains(t, errs, ".mongodb.password: requires user")
+		assertErrorContains(t, errs, ".mongodb.auth_source: requires user")
+	})
+	t.Run("tls options", func(t *testing.T) {
+		cfg := makeMongo()
+		cfg.VIPs[0].Check.MongoDB.TLSInsecure = true
+		cfg.VIPs[0].Check.MongoDB.TLSCACert = "/ca.pem"
+		cfg.VIPs[0].Check.MongoDB.TLSServerName = "db.example"
+		errs := Validate(cfg)
+		assertErrorContains(t, errs, ".mongodb.tls_insecure: requires tls")
+		assertErrorContains(t, errs, ".mongodb.tls_ca_cert: requires tls")
+		assertErrorContains(t, errs, ".mongodb.tls_server_name: requires tls")
+		cfg.VIPs[0].Check.MongoDB.TLS = true
+		assertErrorContains(t, Validate(cfg), ".mongodb.tls_insecure: mutually exclusive with tls_ca_cert")
+	})
+}
+
 func TestValidate_KafkaCheck(t *testing.T) {
 	makeKafka := func() *Config {
 		cfg := validConfig()

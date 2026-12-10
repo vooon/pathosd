@@ -158,7 +158,8 @@
             "grpc",
             "listen",
             "sql",
-            "kafka"
+            "kafka",
+            "mongodb"
           ],
           "description": "Health check backend type."
         },
@@ -222,6 +223,10 @@
         "kafka": {
           "$ref": "#/$defs/KafkaCheckConfig",
           "description": "Kafka check configuration (required when type is \"kafka\")."
+        },
+        "mongodb": {
+          "$ref": "#/$defs/MongoDBCheckConfig",
+          "description": "MongoDB check configuration (required when type is \"mongodb\")."
         },
         "grpc": {
           "$ref": "#/$defs/GRPCCheckConfig",
@@ -616,6 +621,69 @@
       "additionalProperties": false,
       "type": "object",
       "description": "LowerPriorityConfig defines BGP attributes for pessimized announcements."
+    },
+    "MongoDBCheckConfig": {
+      "properties": {
+        "host": {
+          "type": "string",
+          "description": "Server host (IP or DNS name). Defaults to the VIP prefix IP for /32 or /128."
+        },
+        "port": {
+          "type": "integer",
+          "maximum": 65535,
+          "minimum": 1,
+          "description": "Server port. Default: 27017.",
+          "default": 27017
+        },
+        "user": {
+          "type": "string",
+          "description": "User name. Omit to run an unauthenticated \"hello\", which mongod answers\neven with access control enabled."
+        },
+        "password": {
+          "type": "string",
+          "description": "Password; use an environment placeholder (%{MONGODB_PASSWORD}) rather than a literal. Requires user."
+        },
+        "auth_source": {
+          "type": "string",
+          "description": "Database the user is defined in. Requires user. Default: admin.",
+          "default": "admin"
+        },
+        "node_state": {
+          "type": "string",
+          "enum": [
+            "any",
+            "primary",
+            "secondary"
+          ],
+          "description": "Required node state. any: writable primary, standalone, mongos or\nsecondary; primary: accepts writes (replica set primary, standalone or\nmongos); secondary: replica set secondary only. Default: any.",
+          "default": "any"
+        },
+        "replica_set": {
+          "type": "string",
+          "description": "Replica set name the node must report. Empty: not checked."
+        },
+        "tls": {
+          "type": "boolean",
+          "description": "Enable TLS. Default: false (plaintext).",
+          "default": false
+        },
+        "tls_insecure": {
+          "type": "boolean",
+          "description": "Skip certificate verification. Requires tls=true. Mutually exclusive with tls_ca_cert.",
+          "default": false
+        },
+        "tls_ca_cert": {
+          "type": "string",
+          "description": "Path to a PEM-encoded CA certificate for verification. Requires tls=true."
+        },
+        "tls_server_name": {
+          "type": "string",
+          "description": "Server name for certificate verification. Defaults to host. Requires tls=true."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "MongoDBCheckConfig defines a check that connects directly to one mongod or mongos (no replica set discovery), authenticates when a user is set and runs \"hello\"."
     },
     "NeighborConfig": {
       "properties": {

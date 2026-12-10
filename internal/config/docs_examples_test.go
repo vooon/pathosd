@@ -18,6 +18,7 @@ import (
 func TestDocsCheckExamplesValidate(t *testing.T) {
 	t.Setenv("DB_PASSWORD", "example")
 	t.Setenv("KAFKA_PASSWORD", "example")
+	t.Setenv("MONGODB_PASSWORD", "example")
 	t.Setenv("API_TOKEN", "example")
 	t.Setenv("PROXY_PASSWORD", "example")
 

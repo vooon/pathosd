@@ -136,6 +136,16 @@ the first announcement. Look at `/status`:
 - `kafka` check fails with `partitions without leader`: the broker answered
   but leadership for that topic is unavailable, typically during a broker
   restart or an under-replicated partition losing its last in-sync replica.
+- `mongodb` check fails with `node is other, want ...`: the member answers
+  but is neither primary nor secondary (STARTUP2, RECOVERING, ROLLBACK, a
+  replica set that was never initiated, or a member removed from the set).
+  `rs.status()` on the node shows which.
+- `mongodb` check fails with `server selection error: context deadline
+  exceeded`: the node could not be reached within `timeout`; the real cause
+  is the `Last error:` at the end of the message (connection refused, a TLS
+  verification failure, or `EOF` when `tls` does not match the listener).
+- `mongodb` check fails with `auth error`: wrong password, or the user lives
+  in another database than `auth_source` (default `admin`).
 - `listen` check reports `no socket bound` although the service runs: the
   check reads the socket table of pathosd's own network namespace. In a
   container with its own namespace mount the host's `/proc` at

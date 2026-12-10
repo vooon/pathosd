@@ -1,0 +1,111 @@
+# Two MongoDB servers:
+# - mongodb: started with --replSet rs0 but not initiated, so it is neither
+#   primary nor secondary until the e2e test runs rs.initiate(); that turns
+#   mongodb-rw-vip from withdrawn to announced.
+# - mongodb-auth: standalone with access control and a root user, for
+#   mongodb-auth-vip (SCRAM login on every check).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb
+  namespace: pathosd-e2e
+  labels:
+    app: mongodb
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb
+  template:
+    metadata:
+      labels:
+        app: mongodb
+    spec:
+      containers:
+        - name: mongodb
+          image: docker.io/library/mongo:8.0.40
+          imagePullPolicy: IfNotPresent
+          args: ["--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
+          ports:
+            - containerPort: 27017
+              name: mongodb
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            initialDelaySeconds: 3
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 40
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb
+  namespace: pathosd-e2e
+  labels:
+    app: mongodb
+spec:
+  clusterIP: None
+  selector:
+    app: mongodb
+  ports:
+    - name: mongodb
+      port: 27017
+      targetPort: 27017
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb-auth
+  namespace: pathosd-e2e
+  labels:
+    app: mongodb-auth
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb-auth
+  template:
+    metadata:
+      labels:
+        app: mongodb-auth
+    spec:
+      containers:
+        - name: mongodb
+          image: docker.io/library/mongo:8.0.40
+          imagePullPolicy: IfNotPresent
+          args: ["--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
+          env:
+            # The image creates this root user and enables --auth.
+            - name: MONGO_INITDB_ROOT_USERNAME
+              value: pathosd
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              value: e2e-mongodb
+          ports:
+            - containerPort: 27017
+              name: mongodb
+          # During initialisation mongod listens on 127.0.0.1 only, so the
+          # probe passes once the real server is up.
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            initialDelaySeconds: 3
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 40
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-auth
+  namespace: pathosd-e2e
+  labels:
+    app: mongodb-auth
+spec:
+  clusterIP: None
+  selector:
+    app: mongodb-auth
+  ports:
+    - name: mongodb
+      port: 27017
+      targetPort: 27017

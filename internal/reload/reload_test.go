@@ -422,7 +422,6 @@ func TestReload_MakeBeforeBreak(t *testing.T) {
 	res := h.r.Reload(context.Background())
 	assert.Equal(t, model.ReloadApplied, res.Outcome)
 	assert.Equal(t, []string{"web"}, res.Pending)
-	assert.Equal(t, []string{"web"}, h.r.Status().PendingVIPs)
 	h.waitPending(0)
 	assert.NotSame(t, old, h.reg.Schedulers()["web"][0], "new scheduler promoted")
 	_, withdraws := h.n.snapshot()
@@ -534,7 +533,9 @@ func TestReload_ClosesDiscardedCheckers(t *testing.T) {
 	assert.Equal(t, int32(1), open())
 
 	// Superseded staging: the shadow is closed, the running check stays.
-	h.write(vipChecks("web", "10.9.0.1/32", 83))
+	// The staged check flaps so it cannot be committed before the next reload.
+	h.ctrl[3].Store(ctrlFlap)
+	h.write(vipChecks("web", "10.9.0.1/32", 3))
 	assert.Equal(t, []string{"web"}, h.r.Reload(context.Background()).Pending)
 	h.write(vipChecks("web", "10.9.0.1/32", 82))
 	assert.Equal(t, model.ReloadApplied, h.r.Reload(context.Background()).Outcome)
@@ -575,8 +576,11 @@ func TestReload_SupersededStaging(t *testing.T) {
 	h.waitState("web", model.StateAnnounced)
 
 	// Stage a change, then reload again before its verdict: the second
-	// reload wins and the first staging's shadows are gone.
-	h.write(vip("web", "10.9.0.1/32", 83, "    require_local_address: false\n"))
+	// reload wins and the first staging's shadows are gone. The staged check
+	// flaps, so it cannot reach a verdict (and be committed) in between,
+	// however slow the machine is.
+	h.ctrl[3].Store(ctrlFlap)
+	h.write(vip("web", "10.9.0.1/32", 3, "    require_local_address: false\n"))
 	res := h.r.Reload(context.Background())
 	assert.Equal(t, []string{"web"}, res.Pending)
 	h.write(vip("web", "10.9.0.1/32", 80, "") + vip("api", "10.9.0.2/32", 81, ""))

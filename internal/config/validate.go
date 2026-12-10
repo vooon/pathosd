@@ -286,8 +286,16 @@ func validateVIP(prefix string, v *VIPConfig, names, prefixes map[string]bool) [
 			checkNames[name] = i
 		}
 
-		// Check interval / timeout relationship
-		if c.Interval != nil && c.Timeout != nil {
+		// Check interval / timeout: both positive (a ticker panics on a
+		// non-positive interval, and a non-positive timeout fails every
+		// probe), timeout below interval.
+		if c.Interval != nil && c.Interval.Duration <= 0 {
+			add(path+".interval", fmt.Sprintf("must be positive, got %s", c.Interval.Duration))
+		}
+		if c.Timeout != nil && c.Timeout.Duration <= 0 {
+			add(path+".timeout", fmt.Sprintf("must be positive, got %s", c.Timeout.Duration))
+		}
+		if c.Interval != nil && c.Timeout != nil && c.Interval.Duration > 0 && c.Timeout.Duration > 0 {
 			if c.Timeout.Duration >= c.Interval.Duration {
 				add(path+".timeout", fmt.Sprintf(
 					"must be less than interval (%s), got %s",
@@ -375,6 +383,12 @@ func validateCheck(prefix string, c *CheckConfig, vipPrefix string) []error {
 			}
 			if p.Count < 1 || p.Count > 60 {
 				add(prefix+".ping.count", fmt.Sprintf("must be 1..60, got %d", p.Count))
+			}
+			if p.Timeout != nil && p.Timeout.Duration <= 0 {
+				add(prefix+".ping.timeout", fmt.Sprintf("must be positive, got %s", p.Timeout.Duration))
+			}
+			if p.Interval != nil && p.Interval.Duration <= 0 {
+				add(prefix+".ping.interval", fmt.Sprintf("must be positive, got %s", p.Interval.Duration))
 			}
 			if p.MaxLossRatio < 0 || p.MaxLossRatio >= 1.0 {
 				add(prefix+".ping.max_loss_ratio", fmt.Sprintf("must be 0 <= x < 1.0, got %f", p.MaxLossRatio))

@@ -339,7 +339,7 @@ func TestProvideSchedulers(t *testing.T) {
 
 func TestRegisterProcessLifecycle(t *testing.T) {
 	lc := &hookCollector{}
-	registerProcessLifecycle(lc)
+	registerProcessLifecycle(lc, &config.Config{VIPs: []config.VIPConfig{{Name: "web", Prefix: "10.1.1.5/28"}}})
 
 	require.Len(t, lc.hooks, 1)
 	hook := lc.hooks[0]

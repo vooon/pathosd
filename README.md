@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/vooon/pathosd/main/pathosd.svg" alt="pathosd logo: a green motorway sign with an arrow and an A6 route shield" width="543">
+</p>
+
 # pathosd
 
 Health-aware BGP VIP announcer. Runs local health checks (HTTP, HTTPS, DNS, ICMP ping, TCP, UDP, gRPC, SQL, Kafka, MongoDB, listening socket) with HAProxy-style rise/fall hysteresis, and announces or withdraws VIP routes over BGP based on service health.

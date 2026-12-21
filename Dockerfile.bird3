@@ -1,6 +1,6 @@
 # BIRD 3 BGP daemon for e2e IPv6 peering tests.
 # Runs in the foreground; config is templated at startup by the pod wrapper.
-FROM debian:trixie-20260223-slim
+FROM debian:trixie-20261218-slim
 
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends \

@@ -1,5 +1,5 @@
 # Squid forward proxy for e2e proxy-support tests.
-FROM debian:trixie-20260223-slim
+FROM debian:trixie-20261218-slim
 
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends \

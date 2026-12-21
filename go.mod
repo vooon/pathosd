@@ -25,7 +25,7 @@ require (
 	github.com/twmb/franz-go v1.22.4
 	github.com/twmb/franz-go/pkg/kadm v1.20.1
 	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261209235752-f06959d3b4e9
-	github.com/xdg-go/scram v1.4.0
+	github.com/xdg-go/scram v1.4.1
 	go.mongodb.org/mongo-driver/v2 v2.11.0
 	go.opentelemetry.io/contrib/bridges/otelslog v0.21.1
 	go.opentelemetry.io/contrib/bridges/prometheus v0.73.0
@@ -104,7 +104,7 @@ require (
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3 // indirect
 	github.com/vishvananda/netlink v1.3.1 // indirect
 	github.com/vishvananda/netns v0.0.5 // indirect
-	github.com/xdg-go/stringprep v1.0.4 // indirect
+	github.com/xdg-go/stringprep v1.0.5 // indirect
 	github.com/xo/terminfo v1.3.1 // indirect
 	github.com/youmark/pkcs8 v0.0.0-20240726163527-a2c0da244d78 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
